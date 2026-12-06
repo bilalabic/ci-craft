@@ -1,0 +1,221 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 476" width="1200" height="476" role="img" aria-labelledby="ar-t-dark ar-d-dark">
+  <title id="ar-t-dark">How ci-craft shapes a pipeline — architecture diagram</title>
+  <desc id="ar-d-dark">Open-canvas architectural diagram matching SKILL.md: four diagnostic input splines (C codebase, T tests, P pipeline, O observability) converging through Detect (step 1), Route diamond gate (5 routed modes: 2 solid active and 3 dashed dormant, max 2 per PR), focal Baseline double-ring hub (steps 2 to 3), 3-tier nested Apply and Verify ring (steps 4 to 5), and terminal Re-measure and Report dot (steps 6 to 7) inside an enveloping dashed Govern and Harden always-on overlay rail, above a three-stratum progressive-disclosure cutaway of skills/ci-craft/.</desc>
+
+  <!-- Borderless open canvas -->
+  <rect x="0" y="0" width="1200" height="476" fill="#111110"/>
+
+  <!-- Editorial top & bottom book rules -->
+  <line x1="48" y1="20" x2="1152" y2="20" stroke="#2d2a26" stroke-width="1"/>
+  <line x1="48" y1="456" x2="1152" y2="456" stroke="#2d2a26" stroke-width="1"/>
+
+  <!-- Clutter-free header -->
+  <text x="48" y="40" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#968e82">orchestration loop  ·  context strata</text>
+  <text x="1152" y="40" text-anchor="end" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#968e82">skills/ci-craft/</text>
+
+  <text x="48" y="74" font-family="'Instrument Serif', 'Iowan Old Style', Georgia, 'Times New Roman', serif" font-size="32" font-weight="400" letter-spacing="-0.5" fill="#f3efe6">How ci-craft shapes a pipeline</text>
+  <text x="1152" y="72" text-anchor="end" font-family="'Instrument Serif', 'Iowan Old Style', Georgia, 'Times New Roman', serif" font-size="15.5" font-style="italic" fill="#b8b0a3">from offline state inventory to provenance-tagged report</text>
+  <line x1="48" y1="88" x2="1152" y2="88" stroke="#2d2a26" stroke-width="1"/>
+
+  <!-- ============================================================ -->
+  <!-- UPPER HALF: Enveloping overlay rail + curved spline topology -->
+  <!-- ============================================================ -->
+
+  <!-- Always-on overlay orbital rail: Govern & Harden (1 of the 6 composable modes) -->
+  <rect x="190" y="108" width="778" height="168" rx="84" fill="none" stroke="#b86242" stroke-width="1.15" stroke-dasharray="5,4"/>
+  <polygon points="884,108 876,104.5 876,111.5" fill="#b86242"/>
+  <polygon points="274,276 282,272.5 282,279.5" fill="#b86242"/>
+
+  <!-- Masked orbital overlay label -->
+  <rect x="308" y="98" width="540" height="20" fill="#111110"/>
+  <text x="578" y="112" text-anchor="middle" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#e67850">govern &amp; harden · always-on overlay (SHA pinning · cache-mode · permissions · CVEs)</text>
+
+  <!-- Exact 4 axes from SKILL.md §2 sweeping into Detect (cx=264, cy=188) -->
+  <g fill="none" stroke="#787167" stroke-width="1.15">
+    <path d="M 156 140 C 202 140, 212 176, 240 182"/>
+    <path d="M 156 172 C 200 172, 214 184, 240 186"/>
+    <path d="M 156 204 C 200 204, 214 192, 240 190"/>
+    <path d="M 156 236 C 202 236, 212 200, 240 194"/>
+  </g>
+  <g font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#b8b0a3" text-anchor="end">
+    <circle cx="156" cy="140" r="2.2" fill="#787167"/>
+    <text x="146" y="144"><tspan fill="#f3efe6" font-weight="600">C</tspan> codebase</text>
+    <circle cx="156" cy="172" r="2.2" fill="#787167"/>
+    <text x="146" y="176"><tspan fill="#f3efe6" font-weight="600">T</tspan> tests</text>
+    <circle cx="156" cy="204" r="2.2" fill="#787167"/>
+    <text x="146" y="208"><tspan fill="#f3efe6" font-weight="600">P</tspan> pipeline</text>
+    <circle cx="156" cy="236" r="2.2" fill="#787167"/>
+    <text x="146" y="240"><tspan fill="#f3efe6" font-weight="600">O</tspan> observability</text>
+  </g>
+
+  <!-- Detect -> Route -->
+  <path d="M 288 188 H 404" fill="none" stroke="#787167" stroke-width="1.4"/>
+  <polygon points="411,188 403,184 403,192" fill="#787167"/>
+  <text x="348" y="179" text-anchor="middle" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#968e82">4 axes</text>
+
+  <!-- Route diamond (440,188) -> EXACTLY 5 ROUTED MODES: 2 solid active + 3 dashed dormant! -->
+  <g fill="none">
+    <!-- 3 dormant routed modes (not active in this PR — 2 above, 1 below) -->
+    <path d="M 460 176 C 498 138, 534 135, 570 139" stroke="#6b645a" stroke-width="1" stroke-dasharray="3,3"/>
+    <path d="M 464 180 C 502 154, 536 151, 574 155" stroke="#6b645a" stroke-width="1" stroke-dasharray="3,3"/>
+    <path d="M 460 200 C 500 232, 536 234, 572 230" stroke="#6b645a" stroke-width="1" stroke-dasharray="3,3"/>
+    <!-- 2 active routed modes entering Baseline hub (max 2 active / PR) -->
+    <path d="M 468 185 C 516 171, 572 171, 616 181" stroke="#e67850" stroke-width="1.75"/>
+    <path d="M 468 191 C 516 205, 572 205, 616 195" stroke="#e67850" stroke-width="1.75"/>
+  </g>
+  <!-- 3 dormant stub dots -->
+  <g fill="#111110" stroke="#6b645a" stroke-width="1">
+    <circle cx="571" cy="139" r="2.2"/>
+    <circle cx="575" cy="155" r="2.2"/>
+    <circle cx="573" cy="230" r="2.2"/>
+  </g>
+  <polygon points="622,182 613,177.8 614.8,185.2" fill="#e67850"/>
+  <polygon points="622,194 614.8,190.8 613,198.2" fill="#e67850"/>
+  <rect x="502" y="179" width="84" height="17" fill="#111110"/>
+  <text x="544" y="191" text-anchor="middle" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#e67850">≤2 active</text>
+
+  <!-- Baseline -> Apply & Verify -->
+  <path d="M 694 188 H 826" fill="none" stroke="#787167" stroke-width="1.5"/>
+  <polygon points="833,188 825,184 825,192" fill="#787167"/>
+  <text x="762" y="179" text-anchor="middle" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#968e82">ranked plan</text>
+
+  <!-- Apply & Verify -> Re-measure & Report (masked label clear of right orbital arc) -->
+  <path d="M 891 188 H 1030" fill="none" stroke="#58b88a" stroke-width="1.6"/>
+  <polygon points="1037,188 1029,184 1029,192" fill="#58b88a"/>
+  <rect x="933" y="167" width="66" height="16" fill="#111110"/>
+  <text x="966" y="179" text-anchor="middle" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#58b88a">verified</text>
+
+  <!-- NODE 1: Detect (SKILL.md Step 1) -->
+  <g transform="translate(264, 188)">
+    <circle cx="0" cy="0" r="24" fill="#1a1917" stroke="#f3efe6" stroke-width="1.4"/>
+    <circle cx="0" cy="0" r="14" fill="none" stroke="#787167" stroke-width="0.9" stroke-dasharray="2,2"/>
+    <circle cx="0" cy="0" r="3.5" fill="#f3efe6"/>
+    <text x="0" y="-33" text-anchor="middle" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#968e82">step 1</text>
+    <text x="0" y="42" text-anchor="middle" font-family="'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" font-weight="600" fill="#f3efe6">Detect</text>
+    <text x="0" y="57" text-anchor="middle" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#968e82" paint-order="stroke" stroke="#111110" stroke-width="4" stroke-linejoin="round">&lt;30s inventory</text>
+  </g>
+
+  <!-- NODE 2: Route (SKILL.md §2 — 5 routed modes + 1 overlay = 6 total) -->
+  <g transform="translate(440, 188)">
+    <polygon points="0,-29 29,0 0,29 -29,0" fill="#1a1917" stroke="#f3efe6" stroke-width="1.4"/>
+    <polygon points="0,-16 16,0 0,16 -16,0" fill="none" stroke="#e67850" stroke-width="1.1"/>
+    <circle cx="0" cy="0" r="3" fill="#e67850"/>
+    <text x="0" y="-36" text-anchor="middle" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#968e82">routing</text>
+    <text x="0" y="46" text-anchor="middle" font-family="'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" font-weight="600" fill="#f3efe6">Route</text>
+    <text x="0" y="61" text-anchor="middle" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#968e82">5 routed · ≤2 / PR</text>
+  </g>
+
+  <!-- NODE 3: Baseline (SKILL.md Steps 2-3 · FOCAL HUB) -->
+  <g transform="translate(658, 188)">
+    <circle cx="0" cy="0" r="36" fill="#251a16" stroke="#e67850" stroke-width="1.75"/>
+    <circle cx="0" cy="0" r="24" fill="none" stroke="#b86242" stroke-width="1" stroke-dasharray="3,2.5"/>
+    <line x1="-10" y1="0" x2="10" y2="0" stroke="#e67850" stroke-width="1.1"/>
+    <line x1="0" y1="-10" x2="0" y2="10" stroke="#e67850" stroke-width="1.1"/>
+    <circle cx="0" cy="0" r="4.5" fill="#e67850"/>
+    <text x="0" y="-44" text-anchor="middle" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#e67850">steps 2–3 · focal</text>
+    <text x="0" y="54" text-anchor="middle" font-family="'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14.5" font-weight="600" fill="#f3efe6">Baseline</text>
+    <text x="0" y="69" text-anchor="middle" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#e67850">profile · breakeven</text>
+  </g>
+
+  <!-- NODE 4: Apply & Verify (SKILL.md Steps 4-5 — 3-tier safety ladder) -->
+  <g transform="translate(862, 188)">
+    <circle cx="0" cy="0" r="28" fill="#1a1917" stroke="#787167" stroke-width="1.1"/>
+    <circle cx="0" cy="0" r="19" fill="none" stroke="#b8b0a3" stroke-width="1.2"/>
+    <circle cx="0" cy="0" r="10" fill="none" stroke="#f3efe6" stroke-width="1.4"/>
+    <circle cx="0" cy="0" r="2.8" fill="#f3efe6"/>
+    <text x="0" y="-36" text-anchor="middle" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#968e82">steps 4–5</text>
+    <text x="0" y="45" text-anchor="middle" font-family="'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" font-weight="600" fill="#f3efe6">Apply &amp; Verify</text>
+    <text x="0" y="60" text-anchor="middle" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#968e82" paint-order="stroke" stroke="#111110" stroke-width="4" stroke-linejoin="round">native → :ro → offline</text>
+  </g>
+
+  <!-- NODE 5: Re-measure & Report (SKILL.md Steps 6-7) -->
+  <g transform="translate(1062, 188)">
+    <circle cx="0" cy="0" r="22" fill="#15241d" stroke="#58b88a" stroke-width="1.5"/>
+    <circle cx="0" cy="0" r="9.5" fill="#58b88a"/>
+    <path d="M -3.8 0.2 L -1.1 2.9 L 4.1 -2.5" fill="none" stroke="#111110" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="0" y="-31" text-anchor="middle" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#58b88a">steps 6–7</text>
+    <text x="0" y="40" text-anchor="middle" font-family="'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" font-weight="600" fill="#f3efe6">Re-measure &amp; Report</text>
+    <text x="0" y="55" text-anchor="middle" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#58b88a">MW-U · 6 provenance tags</text>
+  </g>
+
+  <!-- Italic marginalia sweeping around the right shoulder of node 5 (clear of steps 6-7!) -->
+  <text x="1152" y="128" text-anchor="end" font-family="'Instrument Serif', 'Iowan Old Style', Georgia, 'Times New Roman', serif" font-size="13.5" font-style="italic" fill="#b8b0a3">no vanity coverage claims</text>
+  <path d="M 1110 135 Q 1112 158 1084 175" fill="none" stroke="#3f8a66" stroke-width="0.95" stroke-dasharray="3,3"/>
+  <circle cx="1083" cy="176" r="2.1" fill="#58b88a"/>
+
+  <!-- ============================================================ -->
+  <!-- LOWER HALF: Open Progressive-Disclosure Cutaway (NO CARDS)   -->
+  <!-- ============================================================ -->
+  <g stroke="#2d2a26" stroke-width="1" stroke-dasharray="2,3">
+    <line x1="264" y1="276" x2="264" y2="318"/>
+    <line x1="658" y1="276" x2="658" y2="318"/>
+    <line x1="862" y1="276" x2="862" y2="318"/>
+  </g>
+
+  <text x="48" y="310" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#968e82">CONTEXT CUTAWAY  ·  PROGRESSIVE DISCLOSURE</text>
+  <text x="372" y="310" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#968e82">PROMPT LOAD PROFILE</text>
+  <text x="692" y="310" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#968e82">ARTIFACTS</text>
+  <line x1="48" y1="320" x2="1152" y2="320" stroke="#787167" stroke-width="1"/>
+
+  <!-- Stratum 1: SKILL.md -->
+  <g>
+    <text x="48" y="345" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#968e82">L1</text>
+    <text x="80" y="345" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" font-weight="600" fill="#f3efe6">SKILL.md</text>
+    <text x="196" y="345" font-family="'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#b8b0a3">Always loaded</text>
+    <rect x="372" y="336" width="174" height="8" rx="1.5" fill="#f3efe6"/>
+    <text x="562" y="344" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#968e82">always resident</text>
+    <line x1="668" y1="340" x2="682" y2="340" stroke="#2d2a26" stroke-width="1"/>
+    <text x="692" y="345" font-family="'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" fill="#b8b0a3">Core dispatcher · state matrix &amp; safety rules</text>
+  </g>
+  <line x1="48" y1="358" x2="1152" y2="358" stroke="#2d2a26" stroke-width="0.9"/>
+
+  <!-- Stratum 2: references/ (7 discrete ticks; 2 highlighted) -->
+  <g>
+    <text x="48" y="380" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#968e82">L2</text>
+    <text x="80" y="380" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" font-weight="600" fill="#f3efe6">references/</text>
+    <text x="196" y="380" font-family="'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#b8b0a3">1-hop on demand</text>
+    <rect x="372" y="371" width="18" height="8" rx="1.5" fill="#e67850"/>
+    <rect x="398" y="371" width="18" height="8" rx="1.5" fill="#111110" stroke="#787167" stroke-width="1"/>
+    <rect x="424" y="371" width="18" height="8" rx="1.5" fill="#111110" stroke="#787167" stroke-width="1"/>
+    <rect x="450" y="371" width="18" height="8" rx="1.5" fill="#111110" stroke="#787167" stroke-width="1"/>
+    <rect x="476" y="371" width="18" height="8" rx="1.5" fill="#e67850"/>
+    <rect x="502" y="371" width="18" height="8" rx="1.5" fill="#111110" stroke="#787167" stroke-width="1"/>
+    <rect x="528" y="371" width="18" height="8" rx="1.5" fill="#111110" stroke="#787167" stroke-width="1"/>
+    <text x="562" y="379" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#e67850">selective subset</text>
+    <line x1="672" y1="375" x2="682" y2="375" stroke="#2d2a26" stroke-width="1"/>
+    <text x="692" y="380" font-family="'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" fill="#b8b0a3">7 domain guides · loaded only when matched</text>
+  </g>
+  <line x1="48" y1="394" x2="1152" y2="394" stroke="#2d2a26" stroke-width="0.9"/>
+
+  <!-- Stratum 3: scripts/ (exact file paths, executed out of context) -->
+  <g>
+    <text x="48" y="417" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#968e82">L3</text>
+    <text x="80" y="417" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" font-weight="600" fill="#f3efe6">scripts/</text>
+    <text x="196" y="417" font-family="'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#58b88a">Executed out-of-context</text>
+    <line x1="372" y1="412" x2="546" y2="412" stroke="#3f8a66" stroke-width="1.2" stroke-dasharray="3,3"/>
+    <circle cx="372" cy="412" r="3" fill="#111110" stroke="#58b88a" stroke-width="1.3"/>
+    <circle cx="546" cy="412" r="3.5" fill="#58b88a"/>
+    <text x="562" y="416" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#58b88a">0 prompt tok</text>
+    <line x1="650" y1="412" x2="682" y2="412" stroke="#2d2a26" stroke-width="1"/>
+    <text x="692" y="416" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#b8b0a3">audit-ci.mjs · profile-ci.mjs · calc-breakeven.mjs · lib/stats.mjs</text>
+  </g>
+  <line x1="48" y1="432" x2="1152" y2="432" stroke="#2d2a26" stroke-width="1"/>
+
+  <!-- Crisp vector geometry key -->
+  <g transform="translate(48, 444)" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#968e82">
+    <circle cx="5" cy="-3.5" r="4.2" fill="none" stroke="#f3efe6" stroke-width="1.1"/>
+    <text x="15" y="0">scan / ladder</text>
+
+    <polygon points="129,-8.5 134,-3.5 129,1.5 124,-3.5" fill="none" stroke="#f3efe6" stroke-width="1.1"/>
+    <text x="140" y="0">route gate</text>
+
+    <circle cx="232" cy="-3.5" r="4.5" fill="#251a16" stroke="#e67850" stroke-width="1.1"/>
+    <circle cx="232" cy="-3.5" r="1.6" fill="#e67850"/>
+    <text x="243" y="0">focal baseline hub</text>
+
+    <circle cx="388" cy="-3.5" r="4.2" fill="#58b88a"/>
+    <text x="399" y="0">verified report</text>
+
+    <text x="1104" y="0" text-anchor="end">5 routed modes + 1 overlay = 6 composable modes</text>
+  </g>
+</svg>

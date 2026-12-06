@@ -1,0 +1,157 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 420" width="1200" height="420" role="img" aria-labelledby="bm-t-light bm-d-light">
+  <title id="bm-t-light">Median run time fell 63% to 87% — connected dot-plot</title>
+  <desc id="bm-d-light">Open-canvas horizontal dumbbell reduction timeline on a shared 0.0s to 1.4s axis showing hollow Before p50 anchors reducing leftward to solid After p50 anchors for F2 Parallel plus seed hoist (1.293s to 0.206s, delta minus 1.088s, 6.28x), F3 Monorepo frontend only (0.306s to 0.112s, delta minus 0.194s, 2.74x), and F3 Monorepo docs skip (0.265s to 0.035s, delta minus 0.231s, 7.60x), plus a verified hairline summary row and all four matching provenance labels.</desc>
+
+  <!-- Borderless open editorial canvas -->
+  <rect x="0" y="0" width="1200" height="420" fill="#f8f5ef"/>
+
+  <!-- Architectural top & bottom book rules -->
+  <line x1="48" y1="20" x2="1152" y2="20" stroke="#d8d1c5" stroke-width="1"/>
+  <line x1="48" y1="404" x2="1152" y2="404" stroke="#d8d1c5" stroke-width="1"/>
+
+  <!-- Clutter-free header -->
+  <text x="48" y="40" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#5c564e">isolated fixture benchmarks</text>
+  <text x="1152" y="40" text-anchor="end" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#5c564e">wall-clock p50  ·  mann-whitney u (two-sided)</text>
+
+  <text x="48" y="74" font-family="'Instrument Serif', 'Iowan Old Style', Georgia, 'Times New Roman', serif" font-size="32" font-weight="400" letter-spacing="-0.5" fill="#1c1917">Median run time fell 63% to 87%</text>
+
+  <!-- Minimalist inline key -->
+  <g transform="translate(0, 68)" font-family="'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#4d4740">
+    <circle cx="814" cy="-4" r="5.5" fill="#f8f5ef" stroke="#4d4740" stroke-width="1.6"/>
+    <text x="827" y="0">Before (p50)</text>
+
+    <circle cx="928" cy="-4" r="5.5" fill="#1d724b" stroke="#1c1917" stroke-width="1"/>
+    <text x="941" y="0">After (p50)</text>
+
+    <line x1="1024" y1="-11" x2="1024" y2="4" stroke="#d8d1c5" stroke-width="1"/>
+    <text x="1152" y="0" text-anchor="end" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#5c564e">W=2 · N=11 pairs</text>
+  </g>
+  <line x1="48" y1="88" x2="1152" y2="88" stroke="#d8d1c5" stroke-width="1"/>
+
+  <text x="332" y="108" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#5c564e">← faster (shared un-truncated seconds axis)</text>
+  <text x="1152" y="108" text-anchor="end" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#5c564e">speedup ratio</text>
+
+  <!-- Vertical shared gridlines (0.0s..1.4s, 380 px/s) -->
+  <g>
+    <line x1="332" y1="106" x2="332" y2="306" stroke="#6e675e" stroke-width="1.15"/>
+    <line x1="408" y1="114" x2="408" y2="306" stroke="#e8e2d7" stroke-width="0.9"/>
+    <line x1="484" y1="114" x2="484" y2="306" stroke="#e8e2d7" stroke-width="0.9"/>
+    <line x1="560" y1="114" x2="560" y2="306" stroke="#e8e2d7" stroke-width="0.9"/>
+    <line x1="636" y1="114" x2="636" y2="306" stroke="#e8e2d7" stroke-width="0.9"/>
+    <line x1="712" y1="114" x2="712" y2="306" stroke="#e8e2d7" stroke-width="0.9"/>
+    <line x1="788" y1="114" x2="788" y2="306" stroke="#e8e2d7" stroke-width="0.9"/>
+    <line x1="864" y1="114" x2="864" y2="306" stroke="#e8e2d7" stroke-width="0.9"/>
+  </g>
+
+  <!-- Connected Dot-Plot Rows -->
+  <!-- Row 1: Parallel + seed hoist -->
+  <g>
+    <line x1="332" y1="146" x2="916" y2="146" stroke="#d8d1c5" stroke-width="0.9" stroke-dasharray="1.5,5"/>
+
+    <text x="308" y="144" text-anchor="end" font-family="'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" font-weight="600" fill="#1c1917">Parallel + seed hoist</text>
+    <text x="308" y="161" text-anchor="end" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#5c564e">F2 · 24 tests · 48 assertions</text>
+
+    <!-- Tapered leftward reduction trajectory (Before -> After) -->
+    <polygon points="816.49,145.2 422.2,144.1 422.2,147.9 816.49,146.8" fill="#1d724b"/>
+    <polygon points="417.7,146 424.7,141.8 424.7,150.2" fill="#1d724b"/>
+    <rect x="582.8" y="122" width="68" height="16" fill="#f8f5ef"/>
+    <text x="616.8" y="134" text-anchor="middle" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#5c564e">−1.088s</text>
+
+    <!-- Before anchor: open hollow circle (1.2934s) -->
+    <circle cx="823.49" cy="146" r="7" fill="#f8f5ef" stroke="#4d4740" stroke-width="1.8"/>
+    <text x="837.5" y="150" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" fill="#4d4740" paint-order="stroke" stroke="#f8f5ef" stroke-width="5" stroke-linejoin="round">1.293s</text>
+
+    <!-- After anchor: bold solid botanical sage dot (0.2058s) -->
+    <circle cx="410.2" cy="146" r="7.5" fill="#1d724b" stroke="#1c1917" stroke-width="1.15"/>
+    <text x="396.2" y="150" text-anchor="end" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" font-weight="600" fill="#1d724b" paint-order="stroke" stroke="#f8f5ef" stroke-width="5" stroke-linejoin="round">0.206s</text>
+
+    <!-- Free-floating oversized serif speedup readout -->
+    <text x="1152" y="148" text-anchor="end" font-family="'Instrument Serif', 'Iowan Old Style', Georgia, 'Times New Roman', serif" font-size="33" font-weight="400" letter-spacing="-0.6" fill="#1c1917">6.28×</text>
+    <text x="1152" y="166" text-anchor="end" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#5c564e">−84.1% · Δ −1.088s · p = 0.000081</text>
+  </g>
+
+  <!-- Row 2: Monorepo frontend only -->
+  <g>
+    <line x1="332" y1="214" x2="916" y2="214" stroke="#d8d1c5" stroke-width="0.9" stroke-dasharray="1.5,5"/>
+
+    <text x="308" y="212" text-anchor="end" font-family="'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" font-weight="600" fill="#1c1917">Monorepo frontend only</text>
+    <text x="308" y="229" text-anchor="end" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#5c564e">F3 · selective change graph</text>
+
+    <!-- Tapered leftward reduction trajectory (Before -> After) -->
+    <polygon points="441.09,213.2 386.45,212.1 386.45,215.9 441.09,214.8" fill="#1d724b"/>
+    <polygon points="381.95,214 388.95,209.8 388.95,218.2" fill="#1d724b"/>
+
+
+    <!-- Before anchor: open hollow circle (0.3055s) -->
+    <circle cx="448.09" cy="214" r="7" fill="#f8f5ef" stroke="#4d4740" stroke-width="1.8"/>
+    <text x="462.1" y="218" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" fill="#4d4740" paint-order="stroke" stroke="#f8f5ef" stroke-width="5" stroke-linejoin="round">0.306s</text>
+
+    <!-- After anchor: bold solid botanical sage dot (0.1117s) -->
+    <circle cx="374.45" cy="214" r="7.5" fill="#1d724b" stroke="#1c1917" stroke-width="1.15"/>
+    <text x="374.45" y="200" text-anchor="middle" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" font-weight="600" fill="#1d724b" paint-order="stroke" stroke="#f8f5ef" stroke-width="5" stroke-linejoin="round">0.112s</text>
+
+    <!-- Free-floating oversized serif speedup readout -->
+    <text x="1152" y="216" text-anchor="end" font-family="'Instrument Serif', 'Iowan Old Style', Georgia, 'Times New Roman', serif" font-size="33" font-weight="400" letter-spacing="-0.6" fill="#1c1917">2.74×</text>
+    <text x="1152" y="234" text-anchor="end" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#5c564e">−63.4% · Δ −0.194s · p = 0.000003</text>
+  </g>
+
+  <!-- Row 3: Monorepo docs skip -->
+  <g>
+    <line x1="332" y1="282" x2="916" y2="282" stroke="#d8d1c5" stroke-width="0.9" stroke-dasharray="1.5,5"/>
+
+    <text x="308" y="280" text-anchor="end" font-family="'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" font-weight="600" fill="#1c1917">Monorepo docs skip</text>
+    <text x="308" y="297" text-anchor="end" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#5c564e">F3 · no-op excl. git diff</text>
+
+    <!-- Tapered leftward reduction trajectory (Before -> After) -->
+    <polygon points="425.85,281.2 357.26,280.1 357.26,283.9 425.85,282.8" fill="#1d724b"/>
+    <polygon points="352.76,282 359.76,277.8 359.76,286.2" fill="#1d724b"/>
+
+
+    <!-- Before anchor: open hollow circle (0.2654s) -->
+    <circle cx="432.85" cy="282" r="7" fill="#f8f5ef" stroke="#4d4740" stroke-width="1.8"/>
+    <text x="446.9" y="286" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" fill="#4d4740" paint-order="stroke" stroke="#f8f5ef" stroke-width="5" stroke-linejoin="round">0.265s</text>
+
+    <!-- After anchor: bold solid botanical sage dot (0.0349s) -->
+    <circle cx="345.26" cy="282" r="7.5" fill="#1d724b" stroke="#1c1917" stroke-width="1.15"/>
+    <text x="339.3" y="268" text-anchor="start" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" font-weight="600" fill="#1d724b" paint-order="stroke" stroke="#f8f5ef" stroke-width="5" stroke-linejoin="round">0.035s</text>
+
+    <!-- Free-floating oversized serif speedup readout -->
+    <text x="1152" y="284" text-anchor="end" font-family="'Instrument Serif', 'Iowan Old Style', Georgia, 'Times New Roman', serif" font-size="33" font-weight="400" letter-spacing="-0.6" fill="#1c1917">7.60×</text>
+    <text x="1152" y="302" text-anchor="end" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#5c564e">−86.9% · Δ −0.231s · p = 0.000003</text>
+  </g>
+
+  <!-- F2-scoped italic-serif marginalia explaining the gap -->
+  <text x="668" y="224" font-family="'Instrument Serif', 'Iowan Old Style', Georgia, 'Times New Roman', serif" font-size="14.5" font-style="italic" fill="#ad421c">time saved per run</text>
+  <text x="668" y="242" font-family="'Instrument Serif', 'Iowan Old Style', Georgia, 'Times New Roman', serif" font-size="13.5" font-style="italic" fill="#5c564e">F2: identical 48 assertions before &amp; after</text>
+  <path d="M 660 218 Q 618 204 616.8 151" fill="none" stroke="#c26a4a" stroke-width="1" stroke-dasharray="4,3"/>
+  <circle cx="616.8" cy="149" r="2.3" fill="#ad421c"/>
+
+  <!-- Shared x-axis baseline & tick labels -->
+  <line x1="332" y1="306" x2="864" y2="306" stroke="#6e675e" stroke-width="1.15"/>
+  <g font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#5c564e" text-anchor="middle">
+    <text x="332" y="324">0.0s</text>
+    <text x="408" y="324">0.2s</text>
+    <text x="484" y="324">0.4s</text>
+    <text x="560" y="324">0.6s</text>
+    <text x="636" y="324">0.8s</text>
+    <text x="712" y="324">1.0s</text>
+    <text x="788" y="324">1.2s</text>
+    <text x="864" y="324">1.4s</text>
+  </g>
+
+  <!-- Minimalist open hairline summary ledger (all 4 provenance labels represented 1-to-1) -->
+  <line x1="48" y1="340" x2="1152" y2="340" stroke="#d8d1c5" stroke-width="1"/>
+  <g font-family="'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#4d4740">
+    <text x="48" y="361"><tspan font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.8" font-weight="600" fill="#1c1917">11/11</tspan> spec checks</text>
+    <text x="206" y="361"><tspan font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.8" font-weight="600" fill="#1c1917">41/41</tspan> script tests</text>
+    <text x="368" y="361"><tspan font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.8" font-weight="600" fill="#1c1917">20/20</tspan> timer race fixed</text>
+    <text x="560" y="361"><tspan font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.8" font-weight="600" fill="#1c1917">16</tspan> GHA rules → <tspan font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.8" font-weight="600" fill="#1d724b">0</tspan> crit/high</text>
+    <text x="790" y="361"><tspan font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.8" font-weight="600" fill="#1c1917">6/6</tspan> GitLab rules → <tspan font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.8" font-weight="600" fill="#1d724b">0</tspan></text>
+    <text x="1152" y="361" text-anchor="end">Live CI <tspan font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.8" font-weight="600" fill="#1d724b">39s</tspan> critical path</text>
+  </g>
+  <line x1="48" y1="372" x2="1152" y2="372" stroke="#d8d1c5" stroke-width="0.9"/>
+
+  <!-- Honest footnote + exact 4 provenance labels matching displayed metrics -->
+  <text x="48" y="392" font-family="'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#5c564e">Isolated os.tmpdir() fixtures · W=2 warmup, N=11 interleaved pairs (not cloud telemetry)</text>
+  <text x="1152" y="392" text-anchor="end" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#5c564e">Measured-Local · Measured-CI-Live · Replayed-Trace-Fixture · Static-Lint</text>
+</svg>
