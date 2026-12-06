@@ -1,0 +1,66 @@
+{
+  "schema_version": 1,
+  "platform": "gha",
+  "billing_model": "whole-minute-ceil",
+  "synthetic": true,
+  "provenance_note": "Synthetic fixture for deterministic testing only — not real production telemetry.",
+  "case": "R4",
+  "description": "Re-run attempt (filter=all): attempt 1 fails at 10m; attempt 2 re-runs 48 hours later and passes in 10m. Attempt-2 critical-path = 600s (not 172,800s); wasted retry = 10 min.",
+  "runs": [
+    {
+      "id": 1004,
+      "databaseId": 1004,
+      "name": "CI",
+      "workflow": "ci.yml",
+      "event": "pull_request",
+      "head_branch": "fix/flaky-retry",
+      "headBranch": "fix/flaky-retry",
+      "conclusion": "success",
+      "run_attempt": 2,
+      "runAttempt": 2,
+      "created_at": "2026-12-01T08:00:00Z",
+      "run_started_at": "2026-12-03T08:00:00Z",
+      "updated_at": "2026-12-03T08:10:00Z",
+      "jobs": [
+        {
+          "id": 10041,
+          "name": "test",
+          "run_attempt": 1,
+          "conclusion": "failure",
+          "labels": ["ubuntu-24.04"],
+          "runner_group_name": "GitHub Actions",
+          "created_at": "2026-12-01T08:00:00Z",
+          "started_at": "2026-12-01T08:00:00Z",
+          "completed_at": "2026-12-01T08:10:00Z",
+          "steps": [
+            {
+              "name": "Run flaky suite",
+              "conclusion": "failure",
+              "started_at": "2026-12-01T08:00:00Z",
+              "completed_at": "2026-12-01T08:10:00Z"
+            }
+          ]
+        },
+        {
+          "id": 10042,
+          "name": "test",
+          "run_attempt": 2,
+          "conclusion": "success",
+          "labels": ["ubuntu-24.04"],
+          "runner_group_name": "GitHub Actions",
+          "created_at": "2026-12-03T08:00:00Z",
+          "started_at": "2026-12-03T08:00:00Z",
+          "completed_at": "2026-12-03T08:10:00Z",
+          "steps": [
+            {
+              "name": "Run flaky suite",
+              "conclusion": "success",
+              "started_at": "2026-12-03T08:00:00Z",
+              "completed_at": "2026-12-03T08:10:00Z"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

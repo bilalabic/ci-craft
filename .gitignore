@@ -1,0 +1,16 @@
+# Dependencies & coverage
+node_modules/
+coverage/
+
+# Temporary files & logs
+*.tmp
+*.log
+npm-debug.log*
+
+# Local environment secrets (never commit)
+.env
+.env.*
+
+# OS artifacts
+.DS_Store
+Thumbs.db

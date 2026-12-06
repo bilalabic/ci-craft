@@ -1,0 +1,90 @@
+{
+  "schema_version": 1,
+  "platform": "gha",
+  "billing_model": "whole-minute-ceil",
+  "synthetic": true,
+  "provenance_note": "Synthetic fixture for deterministic testing only — not real production telemetry.",
+  "case": "R6",
+  "description": "Cache quota and churn: 9.4 GiB active (94.0% of 10 GiB free limit) across 30 cache keys suffixed with 40-char commit SHAs.",
+  "runs": [
+    {
+      "id": 1006,
+      "databaseId": 1006,
+      "name": "CI",
+      "workflow": "ci.yml",
+      "event": "pull_request",
+      "head_branch": "feat/cache-churn",
+      "headBranch": "feat/cache-churn",
+      "conclusion": "success",
+      "run_attempt": 1,
+      "runAttempt": 1,
+      "created_at": "2026-12-01T14:00:00Z",
+      "run_started_at": "2026-12-01T14:00:00Z",
+      "updated_at": "2026-12-01T14:02:00Z",
+      "jobs": [
+        {
+          "id": 10061,
+          "name": "test",
+          "run_attempt": 1,
+          "conclusion": "success",
+          "labels": ["ubuntu-24.04"],
+          "runner_group_name": "GitHub Actions",
+          "created_at": "2026-12-01T14:00:00Z",
+          "started_at": "2026-12-01T14:00:00Z",
+          "completed_at": "2026-12-01T14:02:00Z",
+          "steps": [
+            {
+              "name": "Restore cache",
+              "conclusion": "success",
+              "started_at": "2026-12-01T14:00:00Z",
+              "completed_at": "2026-12-01T14:01:05Z"
+            },
+            {
+              "name": "Run tests",
+              "conclusion": "success",
+              "started_at": "2026-12-01T14:01:05Z",
+              "completed_at": "2026-12-01T14:02:00Z"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "cache_usage": {
+    "active_caches_size_in_bytes": 10093173146,
+    "active_caches_count": 30,
+    "limit_bytes": 10737418240
+  },
+  "caches": [
+    { "id": 1, "key": "Linux-node-modules-a000000000000000000000000000000000000001", "size_in_bytes": 336439104 },
+    { "id": 2, "key": "Linux-node-modules-a000000000000000000000000000000000000002", "size_in_bytes": 336439104 },
+    { "id": 3, "key": "Linux-node-modules-a000000000000000000000000000000000000003", "size_in_bytes": 336439104 },
+    { "id": 4, "key": "Linux-node-modules-a000000000000000000000000000000000000004", "size_in_bytes": 336439104 },
+    { "id": 5, "key": "Linux-node-modules-a000000000000000000000000000000000000005", "size_in_bytes": 336439104 },
+    { "id": 6, "key": "Linux-node-modules-a000000000000000000000000000000000000006", "size_in_bytes": 336439104 },
+    { "id": 7, "key": "Linux-node-modules-a000000000000000000000000000000000000007", "size_in_bytes": 336439104 },
+    { "id": 8, "key": "Linux-node-modules-a000000000000000000000000000000000000008", "size_in_bytes": 336439104 },
+    { "id": 9, "key": "Linux-node-modules-a000000000000000000000000000000000000009", "size_in_bytes": 336439104 },
+    { "id": 10, "key": "Linux-node-modules-a000000000000000000000000000000000000010", "size_in_bytes": 336439104 },
+    { "id": 11, "key": "Linux-node-modules-a000000000000000000000000000000000000011", "size_in_bytes": 336439104 },
+    { "id": 12, "key": "Linux-node-modules-a000000000000000000000000000000000000012", "size_in_bytes": 336439104 },
+    { "id": 13, "key": "Linux-node-modules-a000000000000000000000000000000000000013", "size_in_bytes": 336439104 },
+    { "id": 14, "key": "Linux-node-modules-a000000000000000000000000000000000000014", "size_in_bytes": 336439104 },
+    { "id": 15, "key": "Linux-node-modules-a000000000000000000000000000000000000015", "size_in_bytes": 336439104 },
+    { "id": 16, "key": "Linux-node-modules-a000000000000000000000000000000000000016", "size_in_bytes": 336439104 },
+    { "id": 17, "key": "Linux-node-modules-a000000000000000000000000000000000000017", "size_in_bytes": 336439104 },
+    { "id": 18, "key": "Linux-node-modules-a000000000000000000000000000000000000018", "size_in_bytes": 336439104 },
+    { "id": 19, "key": "Linux-node-modules-a000000000000000000000000000000000000019", "size_in_bytes": 336439104 },
+    { "id": 20, "key": "Linux-node-modules-a000000000000000000000000000000000000020", "size_in_bytes": 336439104 },
+    { "id": 21, "key": "Linux-node-modules-a000000000000000000000000000000000000021", "size_in_bytes": 336439104 },
+    { "id": 22, "key": "Linux-node-modules-a000000000000000000000000000000000000022", "size_in_bytes": 336439104 },
+    { "id": 23, "key": "Linux-node-modules-a000000000000000000000000000000000000023", "size_in_bytes": 336439104 },
+    { "id": 24, "key": "Linux-node-modules-a000000000000000000000000000000000000024", "size_in_bytes": 336439104 },
+    { "id": 25, "key": "Linux-node-modules-a000000000000000000000000000000000000025", "size_in_bytes": 336439104 },
+    { "id": 26, "key": "Linux-node-modules-a000000000000000000000000000000000000026", "size_in_bytes": 336439104 },
+    { "id": 27, "key": "Linux-node-modules-a000000000000000000000000000000000000027", "size_in_bytes": 336439104 },
+    { "id": 28, "key": "Linux-node-modules-a000000000000000000000000000000000000028", "size_in_bytes": 336439104 },
+    { "id": 29, "key": "Linux-node-modules-a000000000000000000000000000000000000029", "size_in_bytes": 336439104 },
+    { "id": 30, "key": "Linux-node-modules-a000000000000000000000000000000000000030", "size_in_bytes": 336439130 }
+  ]
+}

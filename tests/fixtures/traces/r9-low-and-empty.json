@@ -1,0 +1,116 @@
+{
+  "schema_version": 1,
+  "platform": "gha",
+  "billing_model": "whole-minute-ceil",
+  "synthetic": true,
+  "provenance_note": "Synthetic fixture for deterministic testing only — not real production telemetry. Low-sample N=3 runs; empty runs:[] case is also replayed in scripts.test.mjs.",
+  "case": "R9",
+  "description": "Low-sample N=3 passing runs (120s, 180s, 240s) triggering low_sample_warning: true and unreliable p95 notice.",
+  "runs": [
+    {
+      "id": 10091,
+      "databaseId": 10091,
+      "name": "CI",
+      "workflow": "ci.yml",
+      "event": "pull_request",
+      "head_branch": "feat/one",
+      "headBranch": "feat/one",
+      "conclusion": "success",
+      "run_attempt": 1,
+      "runAttempt": 1,
+      "created_at": "2026-12-01T09:00:00Z",
+      "run_started_at": "2026-12-01T09:00:00Z",
+      "updated_at": "2026-12-01T09:02:00Z",
+      "jobs": [
+        {
+          "id": 100911,
+          "name": "test",
+          "run_attempt": 1,
+          "conclusion": "success",
+          "labels": ["ubuntu-24.04"],
+          "created_at": "2026-12-01T09:00:00Z",
+          "started_at": "2026-12-01T09:00:00Z",
+          "completed_at": "2026-12-01T09:02:00Z",
+          "steps": [
+            {
+              "name": "Test",
+              "conclusion": "success",
+              "started_at": "2026-12-01T09:00:00Z",
+              "completed_at": "2026-12-01T09:02:00Z"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 10092,
+      "databaseId": 10092,
+      "name": "CI",
+      "workflow": "ci.yml",
+      "event": "pull_request",
+      "head_branch": "feat/two",
+      "headBranch": "feat/two",
+      "conclusion": "success",
+      "run_attempt": 1,
+      "runAttempt": 1,
+      "created_at": "2026-12-02T09:00:00Z",
+      "run_started_at": "2026-12-02T09:00:00Z",
+      "updated_at": "2026-12-02T09:03:00Z",
+      "jobs": [
+        {
+          "id": 100921,
+          "name": "test",
+          "run_attempt": 1,
+          "conclusion": "success",
+          "labels": ["ubuntu-24.04"],
+          "created_at": "2026-12-02T09:00:00Z",
+          "started_at": "2026-12-02T09:00:00Z",
+          "completed_at": "2026-12-02T09:03:00Z",
+          "steps": [
+            {
+              "name": "Test",
+              "conclusion": "success",
+              "started_at": "2026-12-02T09:00:00Z",
+              "completed_at": "2026-12-02T09:03:00Z"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 10093,
+      "databaseId": 10093,
+      "name": "CI",
+      "workflow": "ci.yml",
+      "event": "push",
+      "head_branch": "main",
+      "headBranch": "main",
+      "conclusion": "success",
+      "run_attempt": 1,
+      "runAttempt": 1,
+      "created_at": "2026-12-03T09:00:00Z",
+      "run_started_at": "2026-12-03T09:00:00Z",
+      "updated_at": "2026-12-03T09:04:00Z",
+      "jobs": [
+        {
+          "id": 100931,
+          "name": "test",
+          "run_attempt": 1,
+          "conclusion": "success",
+          "labels": ["ubuntu-24.04"],
+          "created_at": "2026-12-03T09:00:00Z",
+          "started_at": "2026-12-03T09:00:00Z",
+          "completed_at": "2026-12-03T09:04:00Z",
+          "steps": [
+            {
+              "name": "Test",
+              "conclusion": "success",
+              "started_at": "2026-12-03T09:00:00Z",
+              "completed_at": "2026-12-03T09:04:00Z"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

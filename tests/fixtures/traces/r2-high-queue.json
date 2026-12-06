@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "platform": "gha",
+  "billing_model": "whole-minute-ceil",
+  "synthetic": true,
+  "provenance_note": "Synthetic fixture for deterministic testing only — not real production telemetry.",
+  "case": "R2",
+  "description": "High queue delay: created 11:00, started 11:04 (240s queue), completed 11:06 (120s exec). Queue share = 66.7%, primary bottleneck = queue.",
+  "runs": [
+    {
+      "id": 1002,
+      "databaseId": 1002,
+      "name": "CI",
+      "workflow": "ci.yml",
+      "event": "pull_request",
+      "head_branch": "feat/queue-pressure",
+      "headBranch": "feat/queue-pressure",
+      "conclusion": "success",
+      "run_attempt": 1,
+      "runAttempt": 1,
+      "created_at": "2026-12-01T11:00:00Z",
+      "run_started_at": "2026-12-01T11:04:00Z",
+      "updated_at": "2026-12-01T11:06:00Z",
+      "jobs": [
+        {
+          "id": 10021,
+          "name": "build",
+          "run_attempt": 1,
+          "conclusion": "success",
+          "labels": ["ubuntu-24.04"],
+          "runner_group_name": "GitHub Actions",
+          "created_at": "2026-12-01T11:00:00Z",
+          "started_at": "2026-12-01T11:04:00Z",
+          "completed_at": "2026-12-01T11:06:00Z",
+          "steps": [
+            {
+              "name": "Checkout",
+              "conclusion": "success",
+              "started_at": "2026-12-01T11:04:00Z",
+              "completed_at": "2026-12-01T11:04:10Z"
+            },
+            {
+              "name": "Compile",
+              "conclusion": "success",
+              "started_at": "2026-12-01T11:04:10Z",
+              "completed_at": "2026-12-01T11:06:00Z"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

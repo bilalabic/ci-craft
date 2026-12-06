@@ -1,0 +1,85 @@
+{
+  "schema_version": 1,
+  "platform": "gha",
+  "billing_model": "whole-minute-ceil",
+  "synthetic": true,
+  "provenance_note": "Synthetic fixture for deterministic testing only — not real production telemetry.",
+  "case": "R5",
+  "description": "Whole-minute rounding tax: three 61s ubuntu-24.04 jobs ($0.006/min). Exec sum = 183s; billed = 6 min (360s); rounding waste = 177s (96.7%); cost = $0.036 vs 1 merged 183s job (4 min, $0.024, -33.3%).",
+  "runs": [
+    {
+      "id": 1005,
+      "databaseId": 1005,
+      "name": "CI",
+      "workflow": "ci.yml",
+      "event": "pull_request",
+      "head_branch": "chore/rounding-tax",
+      "headBranch": "chore/rounding-tax",
+      "conclusion": "success",
+      "run_attempt": 1,
+      "runAttempt": 1,
+      "created_at": "2026-12-01T13:00:00Z",
+      "run_started_at": "2026-12-01T13:00:00Z",
+      "updated_at": "2026-12-01T13:01:01Z",
+      "jobs": [
+        {
+          "id": 10051,
+          "name": "lint",
+          "run_attempt": 1,
+          "conclusion": "success",
+          "labels": ["ubuntu-24.04"],
+          "runner_group_name": "GitHub Actions",
+          "created_at": "2026-12-01T13:00:00Z",
+          "started_at": "2026-12-01T13:00:00Z",
+          "completed_at": "2026-12-01T13:01:01Z",
+          "steps": [
+            {
+              "name": "Lint",
+              "conclusion": "success",
+              "started_at": "2026-12-01T13:00:00Z",
+              "completed_at": "2026-12-01T13:01:01Z"
+            }
+          ]
+        },
+        {
+          "id": 10052,
+          "name": "typecheck",
+          "run_attempt": 1,
+          "conclusion": "success",
+          "labels": ["ubuntu-24.04"],
+          "runner_group_name": "GitHub Actions",
+          "created_at": "2026-12-01T13:00:00Z",
+          "started_at": "2026-12-01T13:00:00Z",
+          "completed_at": "2026-12-01T13:01:01Z",
+          "steps": [
+            {
+              "name": "Typecheck",
+              "conclusion": "success",
+              "started_at": "2026-12-01T13:00:00Z",
+              "completed_at": "2026-12-01T13:01:01Z"
+            }
+          ]
+        },
+        {
+          "id": 10053,
+          "name": "unit",
+          "run_attempt": 1,
+          "conclusion": "success",
+          "labels": ["ubuntu-24.04"],
+          "runner_group_name": "GitHub Actions",
+          "created_at": "2026-12-01T13:00:00Z",
+          "started_at": "2026-12-01T13:00:00Z",
+          "completed_at": "2026-12-01T13:01:01Z",
+          "steps": [
+            {
+              "name": "Unit tests",
+              "conclusion": "success",
+              "started_at": "2026-12-01T13:00:00Z",
+              "completed_at": "2026-12-01T13:01:01Z"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

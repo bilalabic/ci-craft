@@ -1,0 +1,84 @@
+{
+  "schema_version": 1,
+  "platform": "gha",
+  "billing_model": "whole-minute-ceil",
+  "synthetic": true,
+  "provenance_note": "Synthetic fixture for deterministic testing only — not real production telemetry.",
+  "case": "R3",
+  "description": "Null timestamps for skipped job and cancelled step plus -2s clock skew (started_at < created_at). Zero crash, zero NaN, skipped job bills 0 min, skewed queue_sec clamped to 0.",
+  "runs": [
+    {
+      "id": 1003,
+      "databaseId": 1003,
+      "name": "CI",
+      "workflow": "ci.yml",
+      "event": "pull_request",
+      "head_branch": "fix/null-guards",
+      "headBranch": "fix/null-guards",
+      "conclusion": "success",
+      "run_attempt": 1,
+      "runAttempt": 1,
+      "created_at": "2026-12-01T12:00:00Z",
+      "run_started_at": "2026-12-01T12:00:00Z",
+      "updated_at": "2026-12-01T12:02:00Z",
+      "jobs": [
+        {
+          "id": 10031,
+          "name": "skipped-deploy",
+          "run_attempt": 1,
+          "conclusion": "skipped",
+          "labels": ["ubuntu-24.04"],
+          "runner_group_name": "GitHub Actions",
+          "created_at": "2026-12-01T12:00:00Z",
+          "started_at": null,
+          "completed_at": null,
+          "steps": []
+        },
+        {
+          "id": 10032,
+          "name": "cancelled-optional",
+          "run_attempt": 1,
+          "conclusion": "cancelled",
+          "labels": ["ubuntu-24.04"],
+          "runner_group_name": "GitHub Actions",
+          "created_at": "2026-12-01T12:00:00Z",
+          "started_at": "2026-12-01T12:00:00Z",
+          "completed_at": "2026-12-01T12:01:00Z",
+          "steps": [
+            {
+              "name": "Checkout",
+              "conclusion": "success",
+              "started_at": "2026-12-01T12:00:00Z",
+              "completed_at": "2026-12-01T12:00:10Z"
+            },
+            {
+              "name": "Interrupted integration",
+              "conclusion": "cancelled",
+              "started_at": "2026-12-01T12:00:10Z",
+              "completed_at": null
+            }
+          ]
+        },
+        {
+          "id": 10033,
+          "name": "clock-skew-unit",
+          "run_attempt": 1,
+          "conclusion": "success",
+          "labels": ["ubuntu-24.04"],
+          "runner_group_name": "GitHub Actions",
+          "created_at": "2026-12-01T12:00:02Z",
+          "started_at": "2026-12-01T12:00:00Z",
+          "completed_at": "2026-12-01T12:02:00Z",
+          "steps": [
+            {
+              "name": "Run unit tests",
+              "conclusion": "success",
+              "started_at": "2026-12-01T12:00:00Z",
+              "completed_at": "2026-12-01T12:02:00Z"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "name": "ci-craft",
+  "owner": {
+    "name": "bilalabic"
+  },
+  "metadata": {
+    "description": "Cross-agent skill for full-lifecycle CI/CD and automated testing engineering."
+  },
+  "plugins": [
+    {
+      "name": "ci-craft",
+      "description": "Designs, audits, stabilizes, and accelerates CI/CD pipelines and automated test suites across the full repo lifecycle.",
+      "source": "./",
+      "strict": false,
+      "skills": [
+        "./skills/ci-craft"
+      ]
+    }
+  ]
+}
