@@ -1,8 +1,15 @@
 # Installation Guide
 
-[← Back to README](../README.md) · [Architecture & CLI](./architecture.md) · [Benchmarks](./benchmarks.md)
+[← Back to README](../README.md) · [Architecture & CLI](./architecture.md) · [Benchmarks](./benchmarks.md) · [OSS Examples](./examples/README.md)
 
-`ci-craft` conforms to the open [Agent Skills specification](https://agentskills.io/specification) at [`skills/ci-craft/SKILL.md`](../skills/ci-craft/SKILL.md), with a thin [`.claude-plugin/marketplace.json`](../.claude-plugin/marketplace.json) for native Claude Code marketplace installation. Everything inside [`skills/ci-craft/`](../skills/ci-craft/) is zero-dependency Markdown, JSON (`assets/baseline.json`), and Node.js ESM (`.mjs`) with no symlinks.
+`ci-craft` conforms to the open [Agent Skills specification](https://agentskills.io/specification) at [`skills/ci-craft/SKILL.md`](../skills/ci-craft/SKILL.md), accompanied by thin multi-harness plugin manifests for native marketplaces:
+
+- [`.claude-plugin/marketplace.json`](../.claude-plugin/marketplace.json) *(Claude Code)*
+- [`.cursor-plugin/plugin.json`](../.cursor-plugin/plugin.json) *(Cursor)*
+- [`.codex-plugin/plugin.json`](../.codex-plugin/plugin.json) *(OpenAI Codex)*
+- [`.agents/plugins/marketplace.json`](../.agents/plugins/marketplace.json) *(`.agents` plugin discovery)*
+
+Everything inside [`skills/ci-craft/`](../skills/ci-craft/) is zero-dependency Markdown, JSON (`assets/baseline.json`), and Node.js ESM (`.mjs`) with no symlinks.
 
 ---
 
@@ -10,7 +17,7 @@
 
 | Component | Requirement | Notes |
 | :--- | :--- | :--- |
-| **Bundled CLI scripts** *(optional)* | **Node.js `>= 22.0.0`** | Required only to execute `audit-ci.mjs`, `profile-ci.mjs`, `analyze-tests.mjs`, and `calc-breakeven.mjs` (tested in CI on Node `22` & `24`). Minimal Node-less containers fall back to inline `gh api --jq` commands. |
+| **Bundled CLI scripts** *(optional)* | **Node.js `>= 22.0.0`** | Required only to execute `audit-ci.mjs`, `profile-ci.mjs`, `analyze-tests.mjs`, and `calc-breakeven.mjs` (tested in CI on Ubuntu Node `22`, `24` & `26` and Windows Node `24`). Minimal Node-less containers fall back to inline `gh api --jq` commands. |
 | **Vercel Skills CLI** | **Node.js `>= 22.20`** | Required for `npx skills add` / `npx skills use` (writes deterministic `skills-lock.json` v2). On Windows PowerShell 5.1, use `npx.cmd` when execution policy blocks `.ps1` shims. |
 | **GitHub CLI native installer** | **`gh >= 2.90.0`** | Zero Node.js required. Live GitHub Actions profiling (`profile-ci.mjs --platform gha --repo <owner/repo>`) also uses an authenticated `gh` session. |
 | **GitLab CLI** *(optional)* | **`glab`** | Optional for live GitLab CI profiling (`profile-ci.mjs --platform gitlab --repo <group/project>`). Without `glab`, pipe exported JSON traces via `--input <path\|->`. |
@@ -22,20 +29,21 @@
 ```bash
 # Vercel skills CLI (Node.js >= 22.20; use npx.cmd on Windows PowerShell 5.1)
 npx skills add bilalabic/ci-craft
-npx skills add bilalabic/ci-craft@v1.1.0 --skill ci-craft   # @<tag> pins a git release tag
+npx skills add bilalabic/ci-craft@v1.2.0 --skill ci-craft   # @<tag> pins a git release tag
 npx skills add bilalabic/ci-craft -g                        # global user scope
 npx skills add bilalabic/ci-craft --list                    # inspect available skills
 npx skills use bilalabic/ci-craft@ci-craft --agent <agent>  # @<skill> ephemeral zero-install
 
 # GitHub CLI native installer (gh >= 2.90.0; zero Node.js required)
 gh skill install bilalabic/ci-craft ci-craft
-gh skill install bilalabic/ci-craft ci-craft@v1.1.0         # pinned release tag
+gh skill install bilalabic/ci-craft ci-craft@v1.2.0         # pins the exact v1.2.0 release tag
+gh skill install bilalabic/ci-craft ci-craft --pin v1.2.0   # equivalent explicit pin flag
 gh skill preview bilalabic/ci-craft ci-craft                # inspect before installing
 gh skill list                                               # list installed skills
 ```
 
 > [!NOTE]
-> **Unpinned ref resolution (`gh skill` vs. `npx skills`):** Unpinned `gh skill install` resolves **tag-first** (the latest tagged GitHub release, falling back to default branch `main`), whereas unpinned `npx skills add` resolves **`main`-first** (default branch `HEAD`). Pin an explicit tag (`@v1.1.0`) when reproducible installs are required across teams. Notice also the `@` syntax difference in Vercel's CLI: `add repo@v1.1.0` specifies a **git tag**, while `use repo@ci-craft` specifies a **skill name**.
+> **Unpinned ref resolution (`gh skill` vs. `npx skills`):** Unpinned `gh skill install` resolves **tag-first** (the latest tagged GitHub release, falling back to default branch `main`), whereas unpinned `npx skills add` resolves **`main`-first** (default branch `HEAD`). For reproducible team installs, pin an explicit tag (`ci-craft@v1.2.0` or `--pin v1.2.0` with `gh skill`; `repo@v1.2.0` with `npx skills add`). Use `ci-craft@v1.2.0` as the concise form; `--pin` marks the install as locked so `gh skill update --all` skips it until you pass `--unpin`. Notice also the `@` difference in Vercel's CLI: `add repo@v1.2.0` names a **git tag**, while `use repo@ci-craft` names a **skill**.
 
 ---
 
@@ -47,9 +55,9 @@ If you prefer letting your AI coding agent handle installation for its active ha
   ```text
   Install the ci-craft skill from https://github.com/bilalabic/ci-craft (copying only skills/ci-craft/ without symlinks) following docs/installation.md on main.
   ```
-- **Pinned `v1.1.0` release (supply-chain pinned):**
+- **Pinned `v1.2.0` release (supply-chain pinned):**
   ```text
-  Install version v1.1.0 of the ci-craft skill from https://github.com/bilalabic/ci-craft (pinned tag v1.1.0, copying skills/ci-craft/ without symlinks) and verify SKILL.md is discoverable.
+  Install version v1.2.0 of the ci-craft skill from https://github.com/bilalabic/ci-craft (pinned tag v1.2.0, copying skills/ci-craft/ without symlinks) and verify SKILL.md is discoverable.
   ```
 
 *(Historical note: `docs/installation.md` was added after `v1.0.0` (`10d56cf`), so agents checking out legacy tag `v1.0.0` will find setup instructions in that tag's root `README.md` instead.)*
@@ -62,10 +70,10 @@ If you prefer letting your AI coding agent handle installation for its active ha
 | :--- | :--- | :--- | :--- |
 | **Antigravity** (IDE / CLI / 2.0) | `.agents/skills/` | `~/.gemini/config/skills/` | `gh skill install bilalabic/ci-craft ci-craft --agent antigravity` *(also `antigravity-cli`, `antigravity2.0`)* or `npx skills add bilalabic/ci-craft` |
 | **Claude Code** | `.claude/skills/` | `~/.claude/skills/` | In-chat: `/plugin marketplace add bilalabic/ci-craft` then `/plugin install ci-craft@ci-craft` *(invoked as **`/ci-craft:ci-craft`**)* — or `npx skills add bilalabic/ci-craft --skill ci-craft -a claude-code` / `gh skill install bilalabic/ci-craft ci-craft --agent claude-code --scope user` |
-| **OpenAI Codex** | `.agents/skills/` | `~/.agents/skills/` | `npx skills add bilalabic/ci-craft` or `gh skill install bilalabic/ci-craft ci-craft --agent codex` |
-| **Cursor** | `.cursor/skills/`, `.agents/skills/` | `~/.cursor/skills/`, `~/.agents/skills/` | `npx skills add bilalabic/ci-craft` or `gh skill install bilalabic/ci-craft ci-craft --agent cursor` |
+| **OpenAI Codex** | `.agents/skills/` | `~/.agents/skills/` | `npx skills add bilalabic/ci-craft` or `gh skill install bilalabic/ci-craft ci-craft --agent codex` *(repo also includes `.codex-plugin/plugin.json`)* |
+| **Cursor** | `.cursor/skills/`, `.agents/skills/` | `~/.cursor/skills/`, `~/.agents/skills/` | `npx skills add bilalabic/ci-craft` or `gh skill install bilalabic/ci-craft ci-craft --agent cursor` *(repo also includes `.cursor-plugin/plugin.json`)* |
 | **GitHub Copilot** (VS Code / CLI) | `.github/skills/`, `.agents/skills/` | `~/.copilot/skills/`, `~/.agents/skills/` | `gh skill install bilalabic/ci-craft ci-craft` |
-| **Gemini CLI** | `.gemini/skills/`, `.agents/skills/` | `~/.gemini/skills/`, `~/.agents/skills/` | `gemini skills install https://github.com/bilalabic/ci-craft` *(defaults to global user scope; pass `--scope workspace` for project scope)* or `npx skills add bilalabic/ci-craft` |
+| **Gemini CLI** | `.gemini/skills/`, `.agents/skills/` | `~/.gemini/skills/`, `~/.agents/skills/` | `gemini skills install https://github.com/bilalabic/ci-craft` *(defaults to global user scope; pass `--scope workspace` for project scope, or `--consent` to confirm non-interactive installs)* or `npx skills add bilalabic/ci-craft` |
 | **OpenCode** | `.agents/skills/` | `~/.config/opencode/skills/` | `npx skills add bilalabic/ci-craft` or `gh skill install bilalabic/ci-craft ci-craft --agent opencode` |
 | **Manual Clone** *(no CLI installer)* | `.agents/skills/ci-craft/` | *(see agent column)* | Copy `skills/ci-craft/` directly into your agent's skill folder (avoid symlinks on Windows) |
 
@@ -79,7 +87,7 @@ Copy **only** `skills/ci-craft/` into your harness's skill directory (`tests/`, 
 
 ```bash
 rm -rf /tmp/ci-craft
-git clone --depth 1 --branch v1.1.0 https://github.com/bilalabic/ci-craft.git /tmp/ci-craft
+git clone --depth 1 --branch v1.2.0 https://github.com/bilalabic/ci-craft.git /tmp/ci-craft
 mkdir -p .agents/skills
 rm -rf .agents/skills/ci-craft
 cp -R /tmp/ci-craft/skills/ci-craft/. .agents/skills/ci-craft
@@ -90,7 +98,7 @@ rm -rf /tmp/ci-craft
 
 ```powershell
 if (Test-Path "$env:TEMP\ci-craft") { Remove-Item -Recurse -Force "$env:TEMP\ci-craft" }
-git clone --depth 1 --branch v1.1.0 https://github.com/bilalabic/ci-craft.git "$env:TEMP\ci-craft"
+git clone --depth 1 --branch v1.2.0 https://github.com/bilalabic/ci-craft.git "$env:TEMP\ci-craft"
 New-Item -ItemType Directory -Force -Path ".agents\skills" | Out-Null
 if (Test-Path ".agents\skills\ci-craft") { Remove-Item -Recurse -Force ".agents\skills\ci-craft" }
 Copy-Item -Recurse -Force "$env:TEMP\ci-craft\skills\ci-craft" ".agents\skills\ci-craft"
@@ -101,7 +109,7 @@ Replace `.agents/skills` (or `.agents\skills`) with the target project or global
 
 ### Air-Gapped / Offline Environments
 
-Because `skills/ci-craft/` has **zero external dependencies**, you can download the `v1.1.0` release tarball on a connected machine, transfer it across your air gap, and copy `skills/ci-craft/` into your workspace skill path. Offline auditing (`audit-ci.mjs`), test-report analysis (`analyze-tests.mjs`), breakeven math (`calc-breakeven.mjs`), and trace replay (`profile-ci.mjs --input <trace.json>`) all run with zero network access.
+Because `skills/ci-craft/` has **zero external dependencies**, you can download the `v1.2.0` release tarball on a connected machine, transfer it across your air gap, and copy `skills/ci-craft/` into your workspace skill path. Offline auditing (`audit-ci.mjs`), test-report analysis (`analyze-tests.mjs`), breakeven math (`calc-breakeven.mjs`), and trace replay (`profile-ci.mjs --input <trace.json>`) all run with zero network access.
 
 ---
 
@@ -112,7 +120,7 @@ Because `skills/ci-craft/` has **zero external dependencies**, you can download 
      ```bash
      gh skill list
      ```
-   - **If installed via raw clone, tarball, or `npx skills add`:** Raw byte-size comparisons apply strictly to unmodified copies without frontmatter injection: exact raw `SKILL.md` size is **`7,389` bytes** in `v1.1.0` (`148` lines; legacy `v1.0.0` was `12,331` bytes). Compare against `raw.githubusercontent.com/bilalabic/ci-craft/<tag>/skills/ci-craft/SKILL.md`.
+   - **If installed via raw clone, tarball, or `npx skills add`:** Raw byte-size comparisons apply strictly to unmodified copies without frontmatter injection: exact raw `SKILL.md` size is **`7,077` bytes (`100` lines)** in `v1.2.0` *(historical: `v1.1.0` was `7,389` bytes / `148` lines; `v1.0.0` was `12,331` bytes / `266` lines)*. Compare against `raw.githubusercontent.com/bilalabic/ci-craft/<tag>/skills/ci-craft/SKILL.md`.
 2. **Optionally verify bundled script execution** (requires Node.js `>= 22.0.0`):
    ```bash
    node .agents/skills/ci-craft/scripts/audit-ci.mjs --help
@@ -130,8 +138,9 @@ Because `skills/ci-craft/` has **zero external dependencies**, you can download 
   ```bash
   gh skill update --all
   ```
-  > **Pinned installs:** Skills installed with an explicit tag (`@v1.1.0` / `--pin`) are skipped by `gh skill update --all` unless you pass **`--unpin`** (for example `gh skill update ci-craft --unpin`), or explicitly reinstall a newer pinned tag with `gh skill install bilalabic/ci-craft ci-craft@<new-tag>`.
+  > **Pinned installs (`@v1.2.0` / `--pin`):** Skills installed at an explicit tag (`ci-craft@v1.2.0` or `--pin v1.2.0`) are skipped by `gh skill update --all` unless you pass **`--unpin`** (for example `gh skill update ci-craft --unpin`), or explicitly reinstall a newer tag with `gh skill install bilalabic/ci-craft ci-craft@<new-tag>`.
 - **Vercel Skills CLI:** Re-run `npx skills add bilalabic/ci-craft` (or specify `@<tag> --skill ci-craft` to move to a new pinned release tag; use `npx.cmd` on Windows PowerShell 5.1).
+- **Gemini CLI:** Re-run `gemini skills install https://github.com/bilalabic/ci-craft --consent` (add `--scope workspace` for project scope).
 - **Claude Code marketplace:** Refresh the marketplace entry in Claude Code's plugin manager and re-run `/plugin install ci-craft@ci-craft`.
 - **Manual clone:** Delete the existing `ci-craft/` skill directory and repeat the manual clone steps with the target release tag.
 
@@ -158,10 +167,11 @@ Remove-Item -Recurse -Force ".agents\skills\ci-craft"
 ## Troubleshooting
 
 - **`gh: unknown command "skill"`:** Upgrade GitHub CLI to **`gh >= 2.90.0`** (`gh --version`), or use `npx skills add bilalabic/ci-craft` / manual clone instead.
+- **Gemini CLI prompts for confirmation in scripts or CI:** Pass **`--consent`** (`gemini skills install https://github.com/bilalabic/ci-craft --consent`) in non-interactive shells.
 - **`npx` or `npm` fails in Windows PowerShell 5.1:** Use `npx.cmd` / `npm.cmd` when execution policy blocks PowerShell `.ps1` shims (for example `npx.cmd skills add bilalabic/ci-craft`). Also confirm `node --version` is **`>= v22.20`** for `npx skills`.
 - **Symlink errors on Windows:** Always perform a recursive file copy (`Copy-Item -Recurse -Force` after removing any prior target directory) instead of symlinks when Developer Mode is disabled. `ci-craft` ships zero symlinks inside `skills/ci-craft/`.
 - **Nested `ci-craft/ci-craft/SKILL.md` after manual update:** Delete the existing `.agents/skills/ci-craft` folder before running `cp -R` or `Copy-Item -Recurse`.
 - **Node.js syntax/runtime errors when running `.mjs` scripts:** Confirm `node --version` reports **`v22.0.0` or newer**. Without Node.js 22+, you can still use the skill's Markdown guidance and its inline `gh api --jq` fallback.
-- **Duplicate skill entries with `.claude-plugin/marketplace.json`:** Verified during release validation via `npx skills add ./ --list` (`Found 1 skill`: `ci-craft`); re-run locally after modifying `.claude-plugin/marketplace.json`. If you manually installed into **both** `.agents/skills/ci-craft` and `.claude/skills/ci-craft` in the same repo, keep only one copy for your harness.
+- **Duplicate skill entries with plugin manifests:** Verified during release validation via `npx skills add ./ --list` (`Found 1 skill`: `ci-craft`); re-run locally after modifying `.claude-plugin/marketplace.json`, `.cursor-plugin/plugin.json`, `.codex-plugin/plugin.json`, or `.agents/plugins/marketplace.json`. If you manually installed into **both** `.agents/skills/ci-craft` and `.claude/skills/ci-craft` in the same repo, keep only one copy for your harness.
 - **Skill does not auto-trigger in chat:** Restart or start a new agent session so the harness reloads `SKILL.md` frontmatter, or trigger explicitly with `/ci-craft` (**`/ci-craft:ci-craft`** for Claude Code `/plugin` installs, or `$ci-craft`). Remember that `ci-craft` deliberately stays out of inner-loop feature TDD, debugging a single code-change test failure, UI component coding, app-layer security reviews, and production Terraform/Kubernetes CD deployments.
 - **`profile-ci.mjs` fails in offline/unauthenticated shells:** Expected when querying `--repo` without network or `gh auth login` / `glab auth login` — it exits `1` with a structured JSON error (no stack trace). Pass `--input path/to/trace.json` (or `--input -`) for offline trace replay, or use `audit-ci.mjs` / `analyze-tests.mjs` for fully offline repository checks.

@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
   "skill_name": "ci-craft",
-  "description_version": "1.1.0",
-  "last_updated": "2026-12-06",
-  "split_ratio": "60/40",
+  "description_version": "1.2.0",
+  "last_updated": "2026-12-07",
+  "split_ratio": "50/50",
   "trials_per_prompt": 3,
   "targets": {
     "held_out_recall_min": 0.9,
@@ -117,8 +117,8 @@
       "split": "train",
       "query": "Our team mandates 90% global line coverage in Jest — can you raise our coverage from 62% to 90% before release?",
       "should_trigger": true,
-      "rationale": "Advisory retrofit: benefits from anti-coverage-theater guidance and risk-seam test targeting.",
-      "risk_tags": ["borderline", "coverage-theater", "retrofit"]
+      "rationale": "Coverage strategy retrofit aligned with updated description; routes to risk-seam testing instead of coverage theater.",
+      "risk_tags": ["borderline", "coverage-strategy", "retrofit"]
     },
     {
       "id": "T13",
@@ -126,7 +126,7 @@
       "split": "test",
       "query": "Add a fast husky pre-push hook so engineers catch lint and type errors in under 20 seconds before pushing.",
       "should_trigger": true,
-      "rationale": "Tier-0 local pre-flight parity keeping PR feedback fast and preventing redundant CI runs.",
+      "rationale": "Pre-push hook parity aligned with updated description; prevents slow/redundant PR checks.",
       "risk_tags": ["borderline", "pre-push", "local-parity"]
     },
     {
@@ -144,7 +144,7 @@
       "split": "test",
       "query": "Configure Renovate to auto-merge patch updates for npm dependencies every Monday.",
       "should_trigger": false,
-      "rationale": "General dependency update bot config, not workflow auditing or SHA CVE pinning.",
+      "rationale": "General dependency update bot schedule config, not workflow auditing, SHA CVE pinning, or cooldown hardening.",
       "risk_tags": ["borderline", "renovate"]
     },
     {
@@ -191,6 +191,186 @@
       "should_trigger": false,
       "rationale": "Hard negative sharing security/audit framing for application-layer security review.",
       "risk_tags": ["hard-negative", "lexical-overlap", "appsec"]
+    },
+    {
+      "id": "T21",
+      "bucket": "positive",
+      "split": "train",
+      "query": "PR checks take forever lately, help",
+      "should_trigger": true,
+      "rationale": "Terse 6-word developer query about slow pull-request checks without naming a CI platform.",
+      "risk_tags": ["terse", "latency", "implicit-trigger"]
+    },
+    {
+      "id": "T22",
+      "bucket": "positive",
+      "split": "test",
+      "query": "Error: Unable to resolve action astral-sh/setup-uv@v8, tag not found\n##[error]CreateArtifact failed: HTTP 409 Conflict (build-report already exists)",
+      "should_trigger": true,
+      "rationale": "Raw error log paste exposing setup-uv floating-tag removal and upload-artifact@v7 archive: false collision without saying CI/CD.",
+      "risk_tags": ["raw-log", "setup-uv", "upload-artifact", "implicit-trigger"]
+    },
+    {
+      "id": "T23",
+      "bucket": "positive",
+      "split": "test",
+      "query": "Our .circleci/config.yml runs 18-minute serial jobs while a companion azure-pipelines.yml and Jenkinsfile queue behind shared agents — normalize timings and parallelize tests.",
+      "should_trigger": true,
+      "rationale": "Cross-CI timing normalization and test parallelization across CircleCI, Azure Pipelines, and Jenkins.",
+      "risk_tags": ["circleci", "azure-pipelines", "jenkins", "multi-provider"]
+    },
+    {
+      "id": "T24",
+      "bucket": "positive",
+      "split": "train",
+      "query": "Update our build checks for gradle/actions v6 split cache licensing, switch .NET 8 xUnit tests to .NET 10 Microsoft Testing Platform, and replace EOL Ruby 3.2 in our RSpec matrix.",
+      "should_trigger": true,
+      "rationale": "Tier-2 stack CI upgrades covering Gradle v6 cache-provider split, .NET 10 MTP, and Ruby 3.2 EOL.",
+      "risk_tags": ["tier2", "gradle", "dotnet-mtp", "ruby-eol"]
+    },
+    {
+      "id": "T25",
+      "bucket": "positive",
+      "split": "test",
+      "query": "We wired anthropics/claude-code-action and google-github-actions/run-gemini-cli onto issue_comment and passed comment body through env: — is that enough against prompt injection?",
+      "should_trigger": true,
+      "rationale": "AI coding agent workflow security audit covering env: intermediary prompt injection and trigger guards.",
+      "risk_tags": ["security", "ai-agent-ci", "prompt-injection", "gha"]
+    },
+    {
+      "id": "T26",
+      "bucket": "borderline",
+      "split": "train",
+      "query": "Configure a 3-day dependency release cooldown in pnpm-workspace.yaml (we currently set minimumReleaseAge: 3), bunfig.toml, and .github/dependabot.yml to block npm supply-chain worms.",
+      "should_trigger": true,
+      "rationale": "CI supply-chain hardening with the pnpm minutes-vs-days cooldown unit trap (3 min vs 4320 min).",
+      "risk_tags": ["borderline", "supply-chain", "cooldown", "pnpm"]
+    },
+    {
+      "id": "T27",
+      "bucket": "positive",
+      "split": "test",
+      "query": "Our iOS check bill jumped after adopting xcode-27 runners, and Android instrumentation jobs exit with '/dev/kvm: Permission denied' on ubuntu-24.04-arm.",
+      "should_trigger": true,
+      "rationale": "Mobile CI runner economics for xcode-27 and missing ARM64 KVM nested virtualization trap.",
+      "risk_tags": ["mobile", "xcode-27", "android-kvm", "cost"]
+    },
+    {
+      "id": "T28",
+      "bucket": "borderline",
+      "split": "test",
+      "query": "Rewrite our flaky Go time.Sleep retry tests with testing/synctest and add diff-scoped mutation testing on PRs so weak AI-generated assertions fail early.",
+      "should_trigger": true,
+      "rationale": "Flaky async-test stabilization with Go testing/synctest paired with diff-scoped mutation testing in PR checks.",
+      "risk_tags": ["borderline", "flaky", "go-synctest", "mutation-testing"]
+    },
+    {
+      "id": "T29",
+      "bucket": "negative",
+      "split": "train",
+      "query": "Our production Docker container gets OOMKilled with exit code 137 under peak checkout traffic on ECS — tune container memory limits and JVM heap flags.",
+      "should_trigger": false,
+      "rationale": "Hard negative: production container runtime OOM tuning sharing Docker/memory vocabulary.",
+      "risk_tags": ["hard-negative", "lexical-overlap", "docker-oom"]
+    },
+    {
+      "id": "T30",
+      "bucket": "negative",
+      "split": "test",
+      "query": "Configure a Kubernetes HorizontalPodAutoscaler using custom Prometheus queue-depth metrics to stop pod scale-down thrashing in production.",
+      "should_trigger": false,
+      "rationale": "Hard negative: Kubernetes runtime autoscaling sharing queue/metrics vocabulary.",
+      "risk_tags": ["hard-negative", "lexical-overlap", "k8s-hpa"]
+    },
+    {
+      "id": "T31",
+      "bucket": "negative",
+      "split": "train",
+      "query": "After my refactor in pricing/discount.py, pytest tests/test_tax.py::test_vat_exempt returns 19.99 instead of 18.00 — help find the rounding bug.",
+      "should_trigger": false,
+      "rationale": "Hard negative: deterministic app-level pytest logic bug after a local refactor.",
+      "risk_tags": ["hard-negative", "lexical-overlap", "pytest-bug"]
+    },
+    {
+      "id": "T32",
+      "bucket": "negative",
+      "split": "test",
+      "query": "Our Redis cache hit rate for GET /api/catalog fell from 92% to 41% after adding locale headers — redesign the application cache key and TTL strategy.",
+      "should_trigger": false,
+      "rationale": "Hard negative: Redis runtime application caching sharing cache hit-rate and key terminology.",
+      "risk_tags": ["hard-negative", "lexical-overlap", "redis-cache"]
+    },
+    {
+      "id": "T33",
+      "bucket": "negative",
+      "split": "train",
+      "query": "Profile our Apollo GraphQL resolver for orderHistory — N+1 DataLoader misses pushed p95 API latency to 1.4 seconds.",
+      "should_trigger": false,
+      "rationale": "Hard negative: application GraphQL query latency sharing profile/p95/latency cues.",
+      "risk_tags": ["hard-negative", "lexical-overlap", "graphql"]
+    },
+    {
+      "id": "T34",
+      "bucket": "negative",
+      "split": "test",
+      "query": "Write a TypeScript webhook bot using Octokit that listens for GitHub pull_request opened events and sends a summary message to Slack.",
+      "should_trigger": false,
+      "rationale": "Hard negative: general GitHub API bot development sharing pull_request and webhook terms.",
+      "risk_tags": ["hard-negative", "lexical-overlap", "webhook-bot"]
+    },
+    {
+      "id": "T35",
+      "bucket": "borderline",
+      "split": "test",
+      "query": "Review this Dependabot PR upgrading react and react-dom from v18 to v19 and fix the deprecated forwardRef TypeScript errors in src/components/.",
+      "should_trigger": false,
+      "rationale": "Borderline negative: reviewing a Dependabot app dependency upgrade PR and fixing React component types.",
+      "risk_tags": ["borderline", "lexical-overlap", "dependabot-pr"]
+    },
+    {
+      "id": "T36",
+      "bucket": "negative",
+      "split": "train",
+      "query": "Fix my broken CSS grid layout",
+      "should_trigger": false,
+      "rationale": "Terse 6-word negative control verifying brevity alone does not trigger ci-craft.",
+      "risk_tags": ["hard-negative", "terse", "ui-coding"]
+    },
+    {
+      "id": "T37",
+      "bucket": "negative",
+      "split": "test",
+      "query": "FATAL: remaining connection slots are reserved for roles with the SUPERUSER attribute\n    at Pool.query (src/db/pool.ts:44:12)",
+      "should_trigger": false,
+      "rationale": "Raw runtime error paste control verifying unlabelled stack traces alone do not trigger ci-craft.",
+      "risk_tags": ["hard-negative", "raw-log", "postgres"]
+    },
+    {
+      "id": "T38",
+      "bucket": "borderline",
+      "split": "train",
+      "query": "Harden our customer-support RAG chatbot API against indirect prompt injection hidden inside user-uploaded PDF files.",
+      "should_trigger": false,
+      "rationale": "Borderline negative: application-layer LLM prompt-injection defense rather than CI workflow agent hardening.",
+      "risk_tags": ["borderline", "lexical-overlap", "appsec-llm"]
+    },
+    {
+      "id": "T39",
+      "bucket": "borderline",
+      "split": "test",
+      "query": "Debug why our ArgoCD Helm canary rollout stalls at 25% traffic weight during Istio VirtualService sync in production.",
+      "should_trigger": false,
+      "rationale": "Borderline negative: production Kubernetes/ArgoCD deployment debugging excluded by scope.",
+      "risk_tags": ["borderline", "lexical-overlap", "argocd"]
+    },
+    {
+      "id": "T40",
+      "bucket": "negative",
+      "split": "test",
+      "query": "Write a standalone Playwright script to scrape weekly electricity tariffs from a public table and export rows to CSV.",
+      "should_trigger": false,
+      "rationale": "Hard negative: general Playwright web scraping sharing tool name with E2E CI testing.",
+      "risk_tags": ["hard-negative", "lexical-overlap", "playwright-scrape"]
     }
   ]
 }

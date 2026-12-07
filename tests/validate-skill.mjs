@@ -3,10 +3,11 @@
 // Static spec, budget, link, YAML, security, license, freshness, SVG, and
 // baseline/eval schema validator for bilalabic/ci-craft. Runs strictly read-only.
 
+import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { parse as parseYaml, parseAllDocuments } from 'yaml';
 
@@ -31,8 +32,8 @@ const SHA40_RE = /^[0-9a-f]{40}$/i;
 const DOCKER_PIN_RE = /^docker:\/\/[^\s@]+@sha256:[0-9a-f]{64}$/i;
 const ACTION_SHA_RE = /^([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)(?:\/[^\s@]+)?@([0-9a-f]{40})$/i;
 
-// v1.1.0 per-file hard budgets (lines + conservative YAML/table tokens B/2.8).
-// Generous ~20% headroom above compressed targets so clean docs pass while bloat hard-fails.
+// v1.2.0 per-file hard budgets (lines + conservative YAML/table tokens B/2.8).
+// Keeps all 9 Markdown caps identical to v1.1.0; script line caps have ~10-15% headroom.
 const SKILL_BUDGETS = [
   { file: 'SKILL.md', maxLines: 250, maxConsTok: 3300 },
   { file: 'assets/baseline.json', maxLines: 220, maxConsTok: null },
@@ -44,16 +45,16 @@ const SKILL_BUDGETS = [
   { file: 'references/stack-tier2.md', maxLines: 130, maxConsTok: 1650 },
   { file: 'references/mobile-ci.md', maxLines: 100, maxConsTok: 1150 },
   { file: 'references/metrics-and-reporting.md', maxLines: 125, maxConsTok: 1550 },
-  { file: 'scripts/lib/stats.mjs', maxLines: 240, maxConsTok: null },
-  { file: 'scripts/lib/baseline.mjs', maxLines: 80, maxConsTok: null },
-  { file: 'scripts/audit-ci.mjs', maxLines: 650, maxConsTok: null },
-  { file: 'scripts/profile-ci.mjs', maxLines: 520, maxConsTok: null },
-  { file: 'scripts/calc-breakeven.mjs', maxLines: 300, maxConsTok: null },
-  { file: 'scripts/analyze-tests.mjs', maxLines: 320, maxConsTok: null },
+  { file: 'scripts/lib/stats.mjs', maxLines: 260, maxConsTok: null },
+  { file: 'scripts/lib/baseline.mjs', maxLines: 140, maxConsTok: null },
+  { file: 'scripts/audit-ci.mjs', maxLines: 820, maxConsTok: null },
+  { file: 'scripts/profile-ci.mjs', maxLines: 640, maxConsTok: null },
+  { file: 'scripts/calc-breakeven.mjs', maxLines: 500, maxConsTok: null },
+  { file: 'scripts/analyze-tests.mjs', maxLines: 470, maxConsTok: null },
 ];
 
 // Live-verified 40-char commit SHAs strictly bound to owner/repo (lowercase key).
-// Verified via read-only `gh api` (2026-12-06); evil/repo@<good-sha> is rejected.
+// Verified via read-only `gh api` (2026-12-06 / 2026-12-07); evil/repo@<good-sha> is rejected.
 const ALLOWLISTED_ACTION_SHAS = new Map([
   ['astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951', 'astral-sh/setup-uv v10.4.2'],
   ['astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d', 'astral-sh/setup-uv v10.4.0'],
@@ -61,6 +62,7 @@ const ALLOWLISTED_ACTION_SHAS = new Map([
   ['actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce', 'actions/setup-node v7.2.0'],
   ['zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1', 'zizmorcore/zizmor-action v0.9.2'],
   ['taiki-e/install-action@b4a0145386adfac90a0e85917a881f5755a52721', 'taiki-e/install-action v2.90.15'],
+  ['taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6', 'taiki-e/install-action v2.90.16'],
   ['zizmorcore/zizmor@0af0be985a4cae71ecfaa64ef574a94b35dc722a', 'zizmorcore/zizmor v1.33.1'],
 ]);
 
@@ -73,6 +75,8 @@ const EXPECTED_EVAL_NAMES = [
   'monorepo-c3-asymmetric',
   'gitlab-per-second',
   'offline-honesty-gate',
+  'ai-agent-prompt-injection',
+  'cooldown-unit-and-native-tools',
 ];
 
 const PERMISSIVE_LICENSES = new Set([
@@ -92,9 +96,11 @@ const TEXT_EXTENSIONS = new Set([
   '.yml',
   '.yaml',
   '.json',
+  '.jsonl',
   '.sh',
   '.svg',
   '.xml',
+  '.trx',
   '.toml',
   '.txt',
 ]);
@@ -141,6 +147,15 @@ const BANNED_YAML_PATTERNS = [
 ];
 
 const PIPE_TO_SHELL_RE = /\b(?:curl|wget)\b[^\n|]*\|\s*(?:sudo\s+)?(?:ba|z|da|a)?sh\b/i;
+const INVISIBLE_CODEPOINT_RE = /[\u202A-\u202E\u2066-\u2069\u200B-\u200D\u{E0000}-\u{E007F}]/u;
+const BASELINE_LOADERS = [
+  'getCoreActionMinMajors',
+  'loadCoreActions',
+  'getDefaultGhaRates',
+  'loadAdvisories',
+  'loadRunnerImages',
+  'loadSunsets',
+];
 
 const FORBIDDEN_SVG_TAGS = new Set([
   'script',
@@ -910,6 +925,31 @@ function checkMarketplaceManifest(rep) {
   if (!foundSkillSource) {
     rep.error('marketplace.json must reference "./skills/ci-craft" via plugin.source or plugin.skills');
   }
+
+  // Optional cross-agent plugin & marketplace manifests (validate JSON object when present).
+  const optionalManifests = [
+    '.cursor-plugin/plugin.json',
+    '.codex-plugin/plugin.json',
+    '.agents/plugins/marketplace.json',
+  ];
+  let companionCount = 0;
+  for (const rel of optionalManifests) {
+    const abs = path.join(ROOT, rel);
+    if (!fs.existsSync(abs)) continue;
+    let parsed;
+    try {
+      parsed = JSON.parse(fs.readFileSync(abs, 'utf8'));
+    } catch (err) {
+      rep.error(`Invalid JSON in ${rel}: ${err.message}`);
+      continue;
+    }
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      rep.error(`${rel} root must be a JSON object`);
+      continue;
+    }
+    companionCount += 1;
+  }
+  rep.note(`claude marketplace + ${companionCount}/${optionalManifests.length} companion manifests verified`);
 }
 
 function checkEncodingAndLf(rep) {
@@ -937,7 +977,7 @@ function checkEncodingAndLf(rep) {
 }
 
 function checkBudgets(rep) {
-  rep.start(5, 'Line & dual token-budget gate (v1.1.0)');
+  rep.start(5, 'Line & dual token-budget gate (v1.2.0)');
   const rows = [];
   for (const spec of SKILL_BUDGETS) {
     const abs = path.join(SKILL_DIR, spec.file);
@@ -1156,12 +1196,36 @@ function checkSecurityAndAntiHallucination(rep) {
 
     if (rel.startsWith('docs/research/') || rel.startsWith('tests/fixtures/')) continue;
 
+    if (rel.startsWith(`skills/${SKILL_NAME}/`)) {
+      if (text.includes('MODE="0666"')) {
+        rep.error(`${rel}: forbidden world-writable udev rule MODE="0666" inside skill tree`);
+      }
+      const invMatch = text.match(INVISIBLE_CODEPOINT_RE);
+      if (invMatch) {
+        const cp = invMatch[0].codePointAt(0).toString(16).toUpperCase().padStart(4, '0');
+        rep.error(`${rel}: forbidden literal invisible/bidi/tag character U+${cp} inside skill tree`);
+      }
+      const afterBom = text.startsWith('\uFEFF') ? text.slice(1) : text;
+      if (afterBom.includes('\uFEFF')) {
+        rep.error(`${rel}: forbidden mid-file U+FEFF zero-width no-break space inside skill tree`);
+      }
+    }
+
     if (rel.startsWith(`skills/${SKILL_NAME}/scripts/`) && ext === '.mjs') {
       if (
         /\bchild_process\.exec(?:Sync)?\s*\(/.test(text) ||
         /import\s*\{[^}]*\bexec(?:Sync)?\b[^}]*\}\s*from\s*['"](?:node:)?child_process['"]/.test(text)
       ) {
         rep.error(`${rel}: forbidden child_process exec()/execSync() usage (use execFileSync)`);
+      }
+      const execCallRe = /\b(execFileSync|spawnSync)\s*\(/g;
+      let em;
+      while ((em = execCallRe.exec(text)) !== null) {
+        const afterParen = text.slice(em.index + em[0].length);
+        if (!/^\s*'[A-Za-z0-9._-]+'\s*(?:,|\))/.test(afterParen)) {
+          const lineNo = text.slice(0, em.index).split('\n').length;
+          rep.error(`${rel}:${lineNo}: ${em[1]}() binary argument must be a single-quoted string literal`);
+        }
       }
       if (/from\s*['"]child_process['"]/.test(text)) {
         rep.error(`${rel}: use explicit 'node:child_process' specifier`);
@@ -1443,8 +1507,8 @@ function checkSvgAssets(rep) {
   rep.note(`${svgFiles.length} SVG assets verified (strict XML, 0 gradients/filters/scripts/external URLs)`);
 }
 
-function checkBaselineAndEvalsSchema(rep) {
-  rep.start(13, 'assets/baseline.json & evals/*.json schema integrity');
+async function checkBaselineAndEvalsSchema(rep) {
+  rep.start(13, 'assets/baseline.json, baseline.mjs parity & evals/*.json schema');
 
   // 1) skills/ci-craft/assets/baseline.json
   const baselineJsonPath = path.join(SKILL_DIR, 'assets', 'baseline.json');
@@ -1495,11 +1559,65 @@ function checkBaselineAndEvalsSchema(rep) {
         if (!b.gha_rates_usd_per_min || typeof b.gha_rates_usd_per_min !== 'object' || Array.isArray(b.gha_rates_usd_per_min)) {
           rep.error('assets/baseline.json must contain a "gha_rates_usd_per_min" object');
         }
+        if (
+          !b.runner_images || typeof b.runner_images !== 'object' || Array.isArray(b.runner_images) ||
+          !b.runner_images.retired || typeof b.runner_images.retired !== 'object' || Array.isArray(b.runner_images.retired) ||
+          !b.runner_images.deprecated || typeof b.runner_images.deprecated !== 'object' || Array.isArray(b.runner_images.deprecated)
+        ) {
+          rep.error('assets/baseline.json must contain "runner_images" with "retired" and "deprecated" objects');
+        }
+        if (!Array.isArray(b.advisories) || b.advisories.length < 15) {
+          rep.error(`assets/baseline.json must contain an "advisories" array with >= 15 entries (got ${Array.isArray(b.advisories) ? b.advisories.length : typeof b.advisories})`);
+        } else {
+          for (let i = 0; i < b.advisories.length; i += 1) {
+            const adv = b.advisories[i];
+            if (!adv || typeof adv !== 'object' || Array.isArray(adv)) {
+              rep.error(`assets/baseline.json advisories[${i}] must be an object`);
+              continue;
+            }
+            for (const reqKey of ['id', 'ghsa', 'kind', 'target']) {
+              if (typeof adv[reqKey] !== 'string' || !adv[reqKey].trim()) {
+                rep.error(`assets/baseline.json advisories[${i}] missing non-empty "${reqKey}"`);
+              }
+            }
+          }
+        }
       }
     }
   }
 
-  // 2) evals/triggers.json (20 prompts: 10 positive, 5 borderline, 5 negative; 60/40 train/test)
+  // 1b) Dynamic parity check: baseline.mjs inline fallbacks fn(null) === fn(loadBaseline())
+  const baselineModPath = path.join(SKILL_DIR, 'scripts', 'lib', 'baseline.mjs');
+  let parityCount = 0;
+  if (!fs.existsSync(baselineModPath)) {
+    rep.error(`Missing ${relPosix(baselineModPath)}`);
+  } else {
+    try {
+      const baselineMod = await import(pathToFileURL(baselineModPath).href);
+      const loaded = baselineMod.loadBaseline();
+      if (!loaded || typeof loaded !== 'object') {
+        rep.error('baseline.mjs loadBaseline() returned null/non-object');
+      } else {
+        for (const fnName of BASELINE_LOADERS) {
+          const fn = baselineMod[fnName];
+          if (typeof fn !== 'function') {
+            rep.error(`baseline.mjs missing expected loader export "${fnName}"`);
+            continue;
+          }
+          try {
+            assert.deepStrictEqual(fn(null), fn(loaded));
+            parityCount += 1;
+          } catch (err) {
+            rep.error(`baseline.mjs fallback drift in ${fnName}(null) vs ${fnName}(loadBaseline()): ${err.message.split('\n')[0]}`);
+          }
+        }
+      }
+    } catch (err) {
+      rep.error(`Failed importing ${relPosix(baselineModPath)}: ${err.message}`);
+    }
+  }
+
+  // 2) evals/triggers.json (40 prompts: 16 positive, 10 borderline, 14 negative; 20/20 balanced train/test)
   const triggersPath = path.join(ROOT, 'evals', 'triggers.json');
   let triggerSummary = 'missing';
   if (!fs.existsSync(triggersPath)) {
@@ -1520,11 +1638,15 @@ function checkBaselineAndEvalsSchema(rep) {
       if (!list) {
         rep.error('evals/triggers.json must contain a "prompts" array');
       } else {
-        if (list.length !== 20) {
-          rep.error(`evals/triggers.json must contain exactly 20 prompts (got ${list.length})`);
+        if (list.length !== 40) {
+          rep.error(`evals/triggers.json must contain exactly 40 prompts (got ${list.length})`);
         }
         const bucketCounts = { positive: 0, borderline: 0, negative: 0 };
         const splitCounts = { train: 0, test: 0 };
+        const splitLabels = {
+          train: { true: 0, false: 0 },
+          test: { true: 0, false: 0 },
+        };
         const seenIds = new Set();
         for (let i = 0; i < list.length; i += 1) {
           const item = list[i];
@@ -1548,26 +1670,35 @@ function checkBaselineAndEvalsSchema(rep) {
             rep.error(`evals/triggers.json prompts[${i}] invalid split "${item.split}" (expected train|test)`);
           } else {
             splitCounts[item.split] += 1;
+            if (typeof item.should_trigger === 'boolean') {
+              splitLabels[item.split][String(item.should_trigger)] += 1;
+            }
           }
           if (item.id !== undefined) {
             if (seenIds.has(item.id)) rep.error(`evals/triggers.json duplicate id "${item.id}"`);
             seenIds.add(item.id);
           }
         }
-        if (bucketCounts.positive !== 10 || bucketCounts.borderline !== 5 || bucketCounts.negative !== 5) {
+        if (bucketCounts.positive !== 16 || bucketCounts.borderline !== 10 || bucketCounts.negative !== 14) {
           rep.error(
-            `evals/triggers.json buckets must be 10 positive / 5 borderline / 5 negative (got ${bucketCounts.positive}/${bucketCounts.borderline}/${bucketCounts.negative})`,
+            `evals/triggers.json buckets must be 16 positive / 10 borderline / 14 negative (got ${bucketCounts.positive}/${bucketCounts.borderline}/${bucketCounts.negative})`,
           );
         }
-        if (splitCounts.train !== 12 || splitCounts.test !== 8) {
-          rep.error(`evals/triggers.json split must be 12 train / 8 test (60/40); got ${splitCounts.train}/${splitCounts.test}`);
+        if (splitCounts.train !== 20 || splitCounts.test !== 20) {
+          rep.error(`evals/triggers.json split must be 20 train / 20 test (50/50); got ${splitCounts.train}/${splitCounts.test}`);
+        }
+        if (splitLabels.train.true !== 10 || splitLabels.train.false !== 10) {
+          rep.error(`evals/triggers.json train split must be balanced 10 true / 10 false (got ${splitLabels.train.true}/${splitLabels.train.false})`);
+        }
+        if (splitLabels.test.true !== 10 || splitLabels.test.false !== 10) {
+          rep.error(`evals/triggers.json test split must be balanced 10 true / 10 false (got ${splitLabels.test.true}/${splitLabels.test.false})`);
         }
         triggerSummary = `${list.length} prompts (${bucketCounts.positive}+/${bucketCounts.borderline}~/${bucketCounts.negative}-, ${splitCounts.train}/${splitCounts.test} split)`;
       }
     }
   }
 
-  // 3) evals/evals.json (8 paired A/B tasks with concrete assertions)
+  // 3) evals/evals.json (10 paired A/B tasks with concrete assertions, dual lanes & deterministic checks)
   const evalsPath = path.join(ROOT, 'evals', 'evals.json');
   let evalSummary = 'missing';
   if (!fs.existsSync(evalsPath)) {
@@ -1590,14 +1721,19 @@ function checkBaselineAndEvalsSchema(rep) {
         if (e.skill_name !== SKILL_NAME) {
           rep.error(`evals/evals.json skill_name must be "${SKILL_NAME}" (got ${JSON.stringify(e.skill_name)})`);
         }
+        const trialsPerSweep = e.protocol?.retirement_policy?.trials_per_sweep;
+        if (!Number.isInteger(trialsPerSweep) || trialsPerSweep < 5) {
+          rep.error(`evals/evals.json protocol.retirement_policy.trials_per_sweep must be integer >= 5 (got ${JSON.stringify(trialsPerSweep)})`);
+        }
         if (!Array.isArray(e.evals)) {
           rep.error('evals/evals.json must contain an "evals" array');
         } else {
-          if (e.evals.length !== 8) {
-            rep.error(`evals/evals.json must contain exactly 8 tasks (got ${e.evals.length})`);
+          if (e.evals.length !== 10) {
+            rep.error(`evals/evals.json must contain exactly 10 tasks (got ${e.evals.length})`);
           }
           const foundNames = new Set();
           let totalAssertions = 0;
+          let totalDetChecks = 0;
           for (let i = 0; i < e.evals.length; i += 1) {
             const task = e.evals[i];
             if (!task || typeof task !== 'object') {
@@ -1626,10 +1762,48 @@ function checkBaselineAndEvalsSchema(rep) {
               }
               totalAssertions += assertions.length;
             }
-            // Verify any referenced repo files exist with exact case.
-            if (Array.isArray(task.files)) {
+            for (const laneField of ['outcome_checks', 'protocol_checks']) {
+              const lane = task[laneField];
+              if (!Array.isArray(lane) || lane.length === 0) {
+                rep.error(`evals/evals.json evals[${i}] ("${task.name}") must have non-empty ${laneField}[]`);
+              } else {
+                for (const entry of lane) {
+                  if (typeof entry !== 'string' || entry.trim().length < 5) {
+                    rep.error(`evals/evals.json evals[${i}] ("${task.name}") has invalid ${laneField} entry`);
+                  }
+                }
+              }
+            }
+            if (!Array.isArray(task.deterministic_checks) || task.deterministic_checks.length === 0) {
+              rep.error(`evals/evals.json evals[${i}] ("${task.name}") must have non-empty deterministic_checks[]`);
+            } else {
+              for (let j = 0; j < task.deterministic_checks.length; j += 1) {
+                const dc = task.deterministic_checks[j];
+                if (!dc || typeof dc !== 'object' || Array.isArray(dc)) {
+                  rep.error(`evals/evals.json evals[${i}] ("${task.name}") deterministic_checks[${j}] must be an object`);
+                  continue;
+                }
+                if (typeof dc.id !== 'string' || !dc.id.trim()) {
+                  rep.error(`evals/evals.json evals[${i}] ("${task.name}") deterministic_checks[${j}] missing id`);
+                }
+                if (dc.lane !== 'outcome' && dc.lane !== 'protocol') {
+                  rep.error(`evals/evals.json evals[${i}] ("${task.name}") deterministic_checks[${j}] invalid lane "${dc.lane}"`);
+                }
+                if (typeof dc.type !== 'string' || !dc.type.trim()) {
+                  rep.error(`evals/evals.json evals[${i}] ("${task.name}") deterministic_checks[${j}] missing type`);
+                }
+                if (typeof dc.description !== 'string' || dc.description.trim().length < 5) {
+                  rep.error(`evals/evals.json evals[${i}] ("${task.name}") deterministic_checks[${j}] missing description`);
+                }
+              }
+              totalDetChecks += task.deterministic_checks.length;
+            }
+            // Verify every task defines non-empty files[] and every path exists with exact case.
+            if (!Array.isArray(task.files) || task.files.length === 0) {
+              rep.error(`evals/evals.json evals[${i}] ("${task.name}") must have non-empty files[]`);
+            } else {
               for (const rf of task.files) {
-                if (typeof rf !== 'string' || !existsExactCase(path.resolve(ROOT, rf), ROOT)) {
+                if (typeof rf !== 'string' || !rf.trim() || !existsExactCase(path.resolve(ROOT, rf), ROOT)) {
                   rep.error(`evals/evals.json evals[${i}] ("${task.name}") references missing file "${rf}"`);
                 }
               }
@@ -1640,13 +1814,13 @@ function checkBaselineAndEvalsSchema(rep) {
               rep.error(`evals/evals.json missing required task "${reqName}"`);
             }
           }
-          evalSummary = `${e.evals.length} tasks (${totalAssertions} expectations)`;
+          evalSummary = `${e.evals.length} tasks (${totalAssertions} expectations, ${totalDetChecks} deterministic)`;
         }
       }
     }
   }
 
-  rep.note(`baseline.json synced; triggers: ${triggerSummary}; evals: ${evalSummary}`);
+  rep.note(`baseline.json synced (${parityCount}/${BASELINE_LOADERS.length} fallback parity); triggers: ${triggerSummary}; evals: ${evalSummary}`);
 }
 
 function printBudgetTable(rows) {
@@ -1670,7 +1844,7 @@ function printBudgetTable(rows) {
   }
 }
 
-function main() {
+async function main() {
   const { values } = parseArgs({
     options: {
       'skip-gh': { type: 'boolean', default: false },
@@ -1703,7 +1877,7 @@ function main() {
   checkFreshness(rep);
   checkGhSkillPublish(rep, values['skip-gh']);
   checkSvgAssets(rep);
-  checkBaselineAndEvalsSchema(rep);
+  await checkBaselineAndEvalsSchema(rep);
 
   const checks = rep.getChecks();
   const failed = rep.hasFailures();
@@ -1729,4 +1903,4 @@ function main() {
   process.exit(failed ? 1 : 0);
 }
 
-main();
+await main();

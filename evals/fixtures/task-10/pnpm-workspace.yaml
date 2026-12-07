@@ -1,0 +1,4 @@
+# Attempted 3-day dependency release cooldown.
+packages:
+  - "packages/*"
+minimumReleaseAge: 3

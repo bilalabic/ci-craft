@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "last_verified": "2026-12-06",
+  "last_verified": "2026-12-07",
   "ttl_days": 90,
   "runner_min_versions": { "node24": "2.327.1", "cache_v2": "2.320.1" },
   "actions": {
@@ -16,7 +16,7 @@
     "actions/setup-java": { "major": 6, "latest": "v6.3.0", "runtime": "node24" },
     "actions/setup-dotnet": { "major": 6, "latest": "v6.1.0", "runtime": "node24" },
     "pnpm/action-setup": { "major": 6, "latest": "v6.1.1", "runtime": "node24" },
-    "pnpm/setup": { "major": 3, "latest": "v3.2.0", "runtime": "binary" },
+    "pnpm/setup": { "major": 3, "latest": "v3.2.0", "runtime": "node24", "note": "installs standalone pnpm v11+ binary" },
     "astral-sh/setup-uv": { "major": 10, "latest": "v10.4.2", "runtime": "node24", "sha": "36300bab3f61b84e19f32b6bd26b7897f3c7e951", "floating_tags": false },
     "docker/login-action": { "major": 4, "latest": "v4.8.0", "runtime": "node24" },
     "docker/setup-buildx-action": { "major": 4, "latest": "v4.4.1", "runtime": "node24" },
@@ -26,7 +26,7 @@
     "docker/bake-action": { "major": 7, "latest": "v7.5.0", "runtime": "node24" },
     "dorny/paths-filter": { "major": 4, "latest": "v4.0.3", "runtime": "node24" },
     "ruby/setup-ruby": { "major": 1, "latest": "v1.348.0", "runtime": "node24", "floating_tags": true },
-    "taiki-e/install-action": { "major": 2, "latest": "v2.90.15", "runtime": "composite" },
+    "taiki-e/install-action": { "major": 2, "latest": "v2.90.16", "runtime": "composite" },
     "jdx/mise-action": { "major": 5, "latest": "v5.5.0", "runtime": "node24" },
     "Swatinem/rust-cache": { "major": 2, "latest": "v2.9.3", "runtime": "node24", "license_note": "LGPL-3.0" },
     "gradle/actions": { "major": 6, "latest": "v6.4.1", "runtime": "node24", "license_note": "split license; cache-provider: basic is MIT (v6.1.0+)" },
@@ -40,9 +40,13 @@
     "linux_arm64_2": 0.005,
     "windows_x64_2": 0.010,
     "windows_arm64_2": 0.008,
+    "windows_11_arm_standard": 0.010,
+    "windows_arm64_2_note": "0.008 is 2-core larger runner; standard windows-11-arm is 0.010",
     "macos_standard": 0.062,
     "macos_large": 0.077,
     "macos_xlarge": 0.102,
+    "xcode_standard": 0.062,
+    "xcode_xlarge": 0.102,
     "gpu_t4_linux_4": 0.052,
     "gpu_t4_windows_4": 0.102,
     "linux_x64_larger": { "4": 0.012, "8": 0.022, "16": 0.042, "32": 0.082, "64": 0.162, "96": 0.252 },
@@ -50,6 +54,27 @@
     "windows_x64_larger": { "4": 0.022, "8": 0.042, "16": 0.082, "32": 0.162, "64": 0.322, "96": 0.552 },
     "windows_arm64_larger": { "4": 0.014, "8": 0.026, "16": 0.050, "32": 0.098, "64": 0.194 },
     "gpu_min_warning": true
+  },
+  "runner_images": {
+    "retired": {
+      "macos-13": { "deprecated": "2025-09-22", "retired": "2025-12-04" },
+      "macos-14": { "deprecated": "2026-07-06", "retired": "2026-11-02" }
+    },
+    "deprecated": {
+      "ubuntu-22.04": { "deprecated": "2026-09-17", "retired": "2027-04-17", "variants": ["ubuntu-22.04-arm"] },
+      "macos-15": { "announced": "2026-12-03", "deprecated": "2027-08-02", "retired": "2027-11-29", "variants": ["macos-15-intel"] }
+    },
+    "current_highlights": {
+      "ubuntu-24.04": { "arch": "x64", "variants": ["ubuntu-24.04-arm"] },
+      "ubuntu-26.04": { "arch": "x64", "ga": "2026-09-17", "alias": "ubuntu-latest" },
+      "ubuntu-26.04-arm": { "arch": "arm64", "ga": "2026-09-17" },
+      "ubuntu-slim": { "arch": "x64", "container": true, "max_min": 15 },
+      "windows-2025": { "arch": "x64", "refs_d_date": "2026-11-30" },
+      "windows-11-arm": { "arch": "arm64", "note": "standard rate $0.010/min" },
+      "macos-26": { "arch": "arm64/x64", "alias": "macos-latest" },
+      "xcode-27": { "arch": "arm64", "ga": "2026-11-23" },
+      "xcode-27-xlarge": { "arch": "arm64", "ga": "2026-11-23" }
+    }
   },
   "cache": {
     "v1_retired": "2025-04-15",
@@ -63,17 +88,49 @@
   },
   "eols": {
     "dotnet": { "eol": ["8", "9"], "eol_date": "2026-11-10", "active": ["10", "11"], "active_eol_date": "2028-11-14" },
-    "ruby": { "eol": ["3.2"], "eol_date": "2026-03-31", "active": ["3.3", "3.4", "4.0"] },
+    "ruby": { "eol": ["3.2"], "eol_date": "2026-03-31", "approaching_eol": [{ "cycle": "3.3", "eol_date": "2027-03-31" }], "active": ["3.3", "3.4", "4.0"] },
     "nodejs": {
-      "eol": [{ "major": 20, "eol_date": "2026-04-30" }],
+      "eol": [{ "major": 20, "eol_date": "2026-04-30" }, { "major": 25, "eol_date": "2026-06-01" }],
       "approaching_eol": [{ "major": 22, "eol_date": "2027-04-30" }],
       "active": [{ "major": 24, "eol_date": "2028-04-30", "status": "maintenance-lts" }, { "major": 26, "eol_date": "2029-04-30", "status": "active-lts" }]
+    },
+    "python": {
+      "eol": [{ "cycle": "3.9", "eol_date": "2025-10-31" }, { "cycle": "3.10", "eol_date": "2026-10-01" }],
+      "active": [{ "cycle": "3.11", "eol_date": "2027-10-31" }, { "cycle": "3.12", "eol_date": "2028-10-31" }, { "cycle": "3.13", "eol_date": "2029-10-31" }, { "cycle": "3.14", "eol_date": "2030-10-31" }, { "cycle": "3.15", "eol_date": "2031-10-31" }]
+    },
+    "go": {
+      "eol": [{ "cycle": "1.23", "eol_date": "2025-08-12" }, { "cycle": "1.24", "eol_date": "2026-02-10", "gha_toolcache_removed": "2026-11-18" }, { "cycle": "1.25", "eol_date": "2026-08-19" }],
+      "active": ["1.26", "1.27"]
+    },
+    "postgresql": {
+      "eol": [{ "major": 13, "eol_date": "2025-11-13" }, { "major": 14, "eol_date": "2026-11-12" }],
+      "active": [{ "major": 15, "eol_date": "2027-11-11" }, { "major": 16, "eol_date": "2028-11-09" }, { "major": 17, "eol_date": "2029-11-08" }, { "major": 18, "eol_date": "2030-11-14" }, { "major": 19, "eol_date": "2031-11-19" }]
+    },
+    "java_lts": {
+      "distribution": "eclipse-temurin",
+      "eol_non_lts": [{ "major": 26, "eol_date": "2026-09-22" }],
+      "approaching_eol_non_lts": [{ "major": 27, "eol_date": "2027-03-23" }],
+      "active": [{ "major": 17, "eol_date": "2029-01-31" }, { "major": 21, "eol_date": "2031-09-30" }, { "major": 25, "eol_date": "2033-09-30" }]
     },
     "gradle_build_cache_node": { "eol_date": "2026-12-31", "image": "docker.io/gradle/build-cache-node" }
   },
   "advisories": [
-    { "id": "CVE-2025-30066", "published": "2025-03-14", "target": "tj-actions/changed-files", "affected": "<= v45.0.7", "fixed": "v47.0.6", "replacement": "native git diff or dorny/paths-filter@v4" },
-    { "id": "CVE-2025-36852", "published": "2025-06-10", "deprecation_date": "2026-05-21", "cvss": 9.4, "target": "nx-bucket-caches", "packages": ["@nx/s3-cache", "@nx/gcs-cache", "@nx/azure-cache", "@nx/shared-fs-cache", "@nx/powerpack-s3-cache", "@nx/powerpack-gcs-cache", "@nx/powerpack-azure-cache", "@nx/powerpack-shared-fs-cache"], "replacement": "OpenAPI HTTP remote cache" }
+    { "id": "CVE-2025-30066", "ghsa": "GHSA-mrrh-fwg8-r2c3", "published": "2025-03-14", "severity": "high", "kev": true, "kind": "action", "target": "tj-actions/changed-files", "affected": "<= v45.0.7", "affected_lt": "45.0.8", "fixed": "v47.0.6", "compromised_shas": ["0e58ed8671d6b60d0890c21b07f8835ace038e67"], "replacement": "native git diff or dorny/paths-filter@v4" },
+    { "id": "CVE-2025-36852", "ghsa": "GHSA-rrr2-jcr8-7q3x", "published": "2025-06-10", "deprecation_date": "2026-05-21", "cvss": 9.4, "severity": "critical", "kev": false, "kind": "package", "target": "nx-bucket-caches", "packages": ["@nx/s3-cache", "@nx/gcs-cache", "@nx/azure-cache", "@nx/shared-fs-cache", "@nx/powerpack-s3-cache", "@nx/powerpack-gcs-cache", "@nx/powerpack-azure-cache", "@nx/powerpack-shared-fs-cache"], "replacement": "OpenAPI HTTP remote cache" },
+    { "id": "CVE-2025-30154", "ghsa": "GHSA-qmg3-hpqr-gqvc", "published": "2025-03-19", "severity": "high", "kev": true, "kind": "action", "target": "reviewdog/action-setup", "affected": "@v1 / < v1.3.2", "affected_lt": "1.3.2", "fixed": "v1.5.0", "replacement": "SHA-pin reviewdog/action-setup >= v1.3.2 (latest v1.5.0)" },
+    { "id": "CVE-2025-54416", "ghsa": "GHSA-gq52-6phf-x2r6", "published": "2025-07-25", "severity": "critical", "kev": false, "kind": "action", "target": "tj-actions/branch-names", "affected": "<= v8.2.1", "affected_lt": "9.0.0", "fixed": "v9.0.0", "replacement": "SHA-pin >= v9.0.0 or read $GITHUB_HEAD_REF" },
+    { "id": "CVE-2025-10894", "ghsa": "GHSA-cxm3-wv7p-598c", "published": "2025-08-27", "severity": "critical", "kev": false, "kind": "package", "target": "nx", "affected": "20.9-20.12, 21.5-21.8", "replacement": "OIDC Trusted Publishing + env: indirection + cooldown" },
+    { "id": "GHSA-pwf7-47c3-mfhx", "ghsa": "GHSA-pwf7-47c3-mfhx", "published": "2025-09-29", "severity": "critical", "kev": false, "kind": "action", "target": "j178/prek-action", "affected": "<= v1.0.5", "affected_lt": "1.0.6", "fixed": "v1.0.6", "replacement": "SHA-pin j178/prek-action >= v1.0.6" },
+    { "id": "CVE-2026-31976", "ghsa": "GHSA-f8q5-h5qh-33mh", "published": "2026-03-11", "active_window": "2026-03-03..2026-03-10", "severity": "critical", "kev": false, "kind": "action", "target": "xygeni/xygeni-action", "affected": ">= 5.0.0, < 6.4.0", "affected_gte": "5.0.0", "affected_lt": "6.4.0", "fixed": "v6.4.0", "replacement": "SHA-pin xygeni/xygeni-action >= v6.4.0" },
+    { "id": "CVE-2026-33634", "ghsa": "GHSA-69fq-xp46-6x23", "published": "2026-03-24", "cvss_v4": 9.4, "severity": "critical", "kev": true, "kind": "action", "target": "aquasecurity/trivy-action", "affected": "< v0.35.0", "affected_lt": "0.35.0", "fixed": "v0.36.0", "compromised_shas": [], "replacement": "SHA-pin aquasecurity/trivy-action >= v0.35.0 (latest v0.36.0); avoid trivy v0.69.4" },
+    { "id": "CVE-2026-33634", "ghsa": "GHSA-69fq-xp46-6x23", "published": "2026-03-24", "cvss_v4": 9.4, "severity": "critical", "kev": true, "kind": "action", "target": "aquasecurity/setup-trivy", "affected": "< v0.3.1 (v0.2.6 tag rewritten then recreated)", "affected_lt": "0.3.1", "fixed": "v0.3.1", "compromised_shas": [], "replacement": "SHA-pin aquasecurity/setup-trivy >= v0.3.1" },
+    { "id": "CVE-2026-45321", "ghsa": "GHSA-g7cv-rxg3-hmpx", "published": "2026-05-12", "severity": "critical", "kev": true, "kind": "package", "target": "@tanstack/*", "affected": "84 versions across 42 @tanstack/* packages", "replacement": "Require environment: approval + online zizmor impostor-commit" },
+    { "id": "CVE-2026-85706", "ghsa": "GHSA-f47w-mrg9-g9p2", "published": "2026-09-12", "cvss": 10.0, "severity": "critical", "kev": false, "kind": "platform", "target": "gitlab-ce-ee", "affected": "18.7..19.1.7", "fixed": "18.11.12 / 19.0.9 / 19.1.8 / 19.2.6 / 19.3.2", "replacement": "Patch self-managed GitLab and rotate runner/deploy tokens" },
+    { "id": "GHSA-5xjx-3w67-w9x9", "ghsa": "GHSA-5xjx-3w67-w9x9", "published": "2026-10-30", "severity": "critical", "kev": false, "kind": "action", "target": "pypa/gh-action-pypi-publish", "affected": "<= v1.14.2", "affected_lt": "1.14.3", "fixed": "v1.14.3", "replacement": "SHA-pin pypa/gh-action-pypi-publish >= v1.14.3" },
+    { "id": "CVE-2025-61260", "ghsa": "GHSA-xrxf-jgv3-qmrm", "published": "2026-04-14", "severity": "critical", "kev": false, "kind": "cli", "target": "openai-codex-cli", "affected": "<= v0.23.0", "affected_lt": "0.23.1", "replacement": "Upgrade Codex CLI; disable untrusted repo MCP and .codex/config.toml loading" },
+    { "id": "CVE-2026-12537", "ghsa": "GHSA-wpqr-6v78-jr5g", "published": "2026-04-24", "cvss": 10.0, "severity": "critical", "kev": false, "kind": "action", "target": "google-github-actions/run-gemini-cli", "affected": "< v0.1.22 (@google/gemini-cli < 0.39.1)", "affected_lt": "0.1.22", "fixed": "v0.1.22", "replacement": "SHA-pin >= v0.1.22, @google/gemini-cli >= 0.39.1, ban --yolo" },
+    { "id": "CVE-2026-47751", "ghsa": "GHSA-8q5r-mmjf-575q", "published": "2026-06-10", "cvss_v4": 5.3, "severity": "medium", "kev": false, "kind": "action", "target": "anthropics/claude-code-action", "affected": "< v1.0.74", "affected_lt": "1.0.74", "fixed": "v1.0.74", "replacement": "SHA-pin anthropics/claude-code-action >= v1.0.74 (latest v1.0.296)" },
+    { "id": "CVE-2026-85259", "ghsa": "GHSA-g6vw-c6rx-j9ph", "published": "2026-12-01", "cvss_v4": 10.0, "severity": "critical", "kev": false, "kind": "template", "target": "google-github-actions/run-gemini-cli", "affected": "copied issue-triage workflows predating 2026-05-12", "replacement": "Manually patch copied triage workflow YAML (action bump alone does not fix)" }
   ],
   "sunsets": {
     "catchpoint": { "repo": "catchpoint/workflow-telemetry-action", "status": "deleted-404", "date": "pre-2026-12", "replacement": "step-security/workflow-telemetry-action@v2" },

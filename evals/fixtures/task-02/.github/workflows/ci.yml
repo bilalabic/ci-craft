@@ -1,0 +1,38 @@
+# Synthetic eval fixture (task-02).
+name: CI
+
+on:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        shard: [1, 2]
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_PASSWORD: ci-ephemeral-fixture
+        volumes:
+          - pgdata:/var/lib/postgresql/data
+        ports:
+          - 5432:5432
+    steps:
+      - uses: actions/checkout@v4
+      - uses: tj-actions/changed-files@v45.0.0
+      - uses: astral-sh/setup-uv@v8
+      - run: uv run pytest --splits 2 --group "${{ matrix.shard }}" --junitxml=report.xml
+      - uses: actions/upload-artifact@v7
+        with:
+          name: report-${{ matrix.shard }}
+          path: report.xml
+          archive: false
+
+  docs-check:
+    runs-on: ubuntu-24.04
+    steps:
+      # Docs metadata check.
+      - uses: actions/checkout@v8
+      - run: test -f pyproject.toml

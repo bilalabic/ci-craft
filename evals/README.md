@@ -1,51 +1,82 @@
 # `ci-craft` Behavioral & Trigger Evaluation Suite
 
-Repo-level evaluation definitions for measuring **agent routing accuracy** (`triggers.json`) and **paired behavioral lift** (`evals.json`). This directory lives outside `skills/ci-craft/` so it adds **0 tokens** to the installed runtime skill bundle.
+Repo-level evaluation definitions, synthetic fixtures, and offline deterministic graders for measuring **agent routing accuracy** ([`triggers.json`](triggers.json)) and **paired behavioral lift** ([`evals.json`](evals.json)). Everything under `evals/` sits outside `skills/ci-craft/` and adds **0 tokens** to the installed runtime skill bundle.
 
-> **Note:** Deterministic offline CI (`tests/validate-skill.mjs` Check 13) validates only the **JSON schema and structural integrity** of these files (`20` trigger prompts, `60/40` split, `8` paired tasks, non-empty expectations). Actual LLM agent scores must come from executed headless trials.
+> **Honesty boundary:** Offline CI checks JSON schema integrity (`tests/validate-skill.mjs` Check 13) and runs the deterministic grader self-test (`$0` API cost). No live LLM pass rates are claimed in this repository; actual agent scores require executed headless trials.
 
 ## Suite Contents
 
-| File | Scope | Counts & Split | Target Gate |
+| Path | Scope | Counts & Split | Target Gate |
 | :--- | :--- | :--- | :--- |
-| [`triggers.json`](triggers.json) | Frontmatter `description` routing accuracy | **20 prompts** (`10` positive, `5` borderline, `5` hard negative) · `12` train / `8` test (`60/40`) | Held-out **recall `>= 0.90`**, **FP rate `<= 0.10`** (`3` trials/prompt) |
-| [`evals.json`](evals.json) | Paired `with_skill` vs `without_skill` tasks | **8 tasks** (`bootstrap-ts-cli`, `stale-knowledge-trap`, `rounding-split-trap`, `flaky-triage-no-sleep`, `fork-rce-hardening`, `monorepo-c3-asymmetric`, `gitlab-per-second`, `offline-honesty-gate`) | Positive pass-rate lift across `3` trials; guard `token_overhead_ratio <= 1.25` unless lift `>= +15 pp` |
+| [`triggers.json`](triggers.json) | Frontmatter `description` routing accuracy | **40 prompts** (`T01..T40`: `16` positive, `10` borderline, `14` negative) · `20` train (`10` trigger / `10` no-trigger) / `20` held-out test (`10` trigger / `10` no-trigger), **`50/50`** split | Held-out **recall `>= 0.90`**, **FP rate `<= 0.10`** (`3` trials/prompt = `30` pos + `30` neg held-out trials; `1` FP = `3.3%`) |
+| [`evals.json`](evals.json) | Paired `with_skill` vs `without_skill` tasks | **10 tasks** (`1..10`), **`61` structured `deterministic_checks`**, split `outcome_checks` vs `protocol_checks` | Positive `outcome_checks` lift across `k = 5` trials (`pass@k` & `pass^k`); `token_overhead_ratio <= 1.25` unless lift `>= +15 pp` |
+| [`fixtures/`](fixtures/) | Materialized minimal synthetic repo workspaces | **29 files** across `task-01/`..`task-10/` (`0` tasks with empty `files[]`; tasks 3, 4, 7, and 9 also reuse trace/JUnit fixtures under `tests/fixtures/`) | Valid exact-case relative paths; UTF-8 no-BOM, LF, zero real secret prefixes |
+| [`graders/run-graders.mjs`](graders/run-graders.mjs) | Zero-dependency Node `>=22` deterministic grader | `regex_match`, `regex_forbidden`, `regex_order`, `json_path`, `no_unallowlisted_sha` | `10/10` golden-pass (`100%`) and `10/10` golden-fail detection (`--self-test`) |
 
 ## Running Evaluations
 
-### 1. Trigger Accuracy (`triggers.json`)
+### 1. Offline Grader Self-Test (`$0` API Cost)
 
-Each entry provides `{ id, bucket, split, query, should_trigger, rationale, risk_tags }`.
-
-- Tune `skills/ci-craft/SKILL.md` frontmatter `description` using **only** `split: "train"` (`12` prompts) and measure final precision/recall on held-out `split: "test"` (`8` prompts), with **`3` trials per prompt** per harness:
-  - **Claude Code (`skill-creator`):** map `prompts[]` to `{ query, should_trigger }` pairs and run the trigger loop (`run_loop.py`) against `skills/ci-craft/`.
-  - **Codex / Gemini CLI:** invoke each prompt in a clean headless session with `skills/ci-craft/` installed alongside unrelated distractor skills; record whether `ci-craft` was activated before tool execution.
-- **v2.0.0 skill-split gate:** Keep `ci-craft` as one cohesive skill while held-out recall `>= 0.80` and hijack/FP rate `<= 0.15`. Revisit splitting into 2–3 sibling skills only if data stays below those bounds *after* description tuning.
-
-### 2. Paired Behavioral A/B (`evals.json`)
-
-Run every task (`id: 1..8`) under two isolated conditions from identical temporary workspaces (`3` trials each):
-
-1. **`with_skill`:** `skills/ci-craft/` mounted.
-2. **`without_skill`:** clean baseline model without `ci-craft`.
-
-For each trial, capture:
-
-- `timing.json`: `{ task, condition, trial, model, duration_ms, total_tokens }`
-- `grading.json`: per-assertion `{ text, passed, evidence }` combining `deterministic_checks` (script/regex graders) with blind rubric grading over `expectations[]`.
-- Aggregate ratio: `token_overhead_ratio = tokens(with_skill) / tokens(without_skill)`.
-
-## Quarterly Staleness & Capability-Uplift Retirement Rule
-
-Post-cutoff facts and general workflows decay as frontier models absorb them (*capability uplift* vs durable *encoded preference*):
-
-1. **Refresh cadence:** Re-run `triggers.json` and `evals.json` quarterly (aligned with the `90`-day `assets/baseline.json` TTL) and whenever a new frontier base model releases.
-2. **Retire absorbed prose:** If **`without_skill` passes an expectation `3/3` (`100%`)** alongside `with_skill`, mark that expectation non-discriminating and **delete the redundant guidance** from `SKILL.md` or `references/` to reclaim attention budget.
-3. **Investigate negative lift:** If `with_skill` scores lower than `without_skill` on any task, inspect transcripts for over-prescription, conflicting rules, or stale tags.
-4. **Guard context overhead:** If `token_overhead_ratio > 1.25` on a task without `>= +15 pp` pass-rate lift, tighten the corresponding reference section or move rigid steps to scripts.
-
-## Structural Check
+Verify every deterministic check across all 10 tasks against built-in golden-pass and golden-fail responses:
 
 ```sh
+node evals/graders/run-graders.mjs --self-test
+```
+
+Grade a single candidate response file (or stdin via `-`) against one task by numeric ID or slug name:
+
+```sh
+node evals/graders/run-graders.mjs --task rounding-split-trap --response candidate.md
+node evals/graders/run-graders.mjs --task 3 --lane outcome --response -
+```
+
+Output JSON follows `{ schema_version: 1, task, task_id, lane, passed, failed, score, lanes: { outcome, protocol }, checks[] }`. Exit codes: `0` (all passed), `1` (at least one failed), `2` (invalid CLI args or unreadable input).
+
+### 2. Trigger Accuracy (`triggers.json`)
+
+Each prompt provides `{ id, bucket, split, query, should_trigger, rationale, risk_tags }`.
+
+- Tune `skills/ci-craft/SKILL.md` frontmatter `description` using **only** `split: "train"` (`20` prompts: `10` true / `10` false).
+- Measure final precision and recall on held-out `split: "test"` (`20` prompts: `10` true / `10` false) with **`3` trials per prompt** (`30` positive and `30` negative held-out trials, so a single false positive is `3.3%` rather than `11.1%` under the old `N=8` split).
+- Coverage spans explicit queries, terse 4–8 word prompts (`T21`, `T36`), raw error log pastes (`T22`, `T37`), multi-CI platforms (GitHub Actions, GitLab CI, Buildkite, CircleCI, Azure Pipelines, Jenkins), Tier-2 stacks (Gradle v6 split cache, `.NET 10` MTP, Ruby 3.2 EOL), AI-agent workflow security, dependency cooldown unit traps, `xcode-27` / Android KVM, Go `testing/synctest`, diff-scoped mutation testing, and lexical-overlap hard negatives.
+- **Skill-split review gate:** Keep `ci-craft` as one cohesive skill while held-out recall `>= 0.80` and hijack/FP rate `<= 0.15` after description tuning.
+
+### 3. Paired Behavioral A/B (`evals.json`)
+
+Run all 10 tasks (`bootstrap-ts-cli`, `stale-knowledge-trap`, `rounding-split-trap`, `flaky-triage-no-sleep`, `fork-rce-hardening`, `monorepo-c3-asymmetric`, `gitlab-per-second`, `offline-honesty-gate`, `ai-agent-prompt-injection`, `cooldown-unit-and-native-tools`) in isolated copies of each task's `fixture_root` (`k = 5` trials per condition):
+
+1. **`with_skill`:** `skills/ci-craft/` installed.
+2. **`without_skill`:** clean baseline model without `ci-craft`.
+
+#### Fair Scoring Lanes
+
+- **`outcome_checks`:** Domain-correct engineering outcomes scored identically on both arms with zero internal `ci-craft` jargon (`expectations[]` mirrors `outcome_checks` for runner compatibility).
+- **`protocol_checks`:** `ci-craft`-specific tool calls, taxonomy codes (`C3`, `[asymmetric]`, `O0`), verification tiers, and provenance labels (`Static-Lint`, `Replayed-Trace-Fixture`, `Projected-Model`), reported separately on `with_skill` only so baseline models are not penalized for proprietary names.
+
+#### Reliability & Cost Metrics
+
+- **`pass@k`:** Probability that at least one of `k` trials passes (matches supervised developer workflows where retrying is cheap).
+- **`pass^k`:** Probability that all `k` trials pass (matches autonomous background coding agents that require consistent execution).
+- **`token_overhead_ratio`:** `total_tokens(with_skill) / total_tokens(without_skill)`. Guard `<= 1.25` unless `outcome_checks` lift is `>= +15 pp`.
+
+#### Optional External Runners
+
+For automated headless LLM sweeps (manual `workflow_dispatch` or quarterly local runs with API keys):
+
+- **Promptfoo:** Node.js CLI runner pairing JavaScript deterministic assertions (invoking `run-graders.mjs`) with blind rubric grading across coding-agent CLIs (`claude -p`, `codex exec`, `gemini -p`).
+- **Harbor:** Containerized sandbox runner for hermetic parallel A/B trials that mount `evals/fixtures/task-XX/` without host contamination.
+
+## Quarterly Capability-Uplift Retirement Rule
+
+Post-cutoff facts fade as frontier base models absorb them:
+
+1. **Refresh cadence:** Re-run `triggers.json` and `evals.json` quarterly alongside the `90`-day `skills/ci-craft/assets/baseline.json` TTL and on major frontier model releases.
+2. **Retire absorbed prose (`k >= 5 x 2`):** Delete redundant guidance from `SKILL.md` or `references/` only when **`without_skill` scores `100%` (`5/5`) across `2` consecutive sweeps** (`retirement_policy`). A single `3/3` rule falsely retires a `p = 0.70` check `34.3%` of the time (`0.70^3`), whereas `5/5 x 2` lowers that risk to `2.8%` (`0.70^10`).
+3. **Investigate negative lift:** If `with_skill` trails `without_skill` on `outcome_checks`, inspect transcripts for conflicting instructions, over-prescription, or stale tags.
+
+## Structural & Grader Checks
+
+```sh
+node evals/graders/run-graders.mjs --self-test
 node tests/validate-skill.mjs --skip-gh
 ```

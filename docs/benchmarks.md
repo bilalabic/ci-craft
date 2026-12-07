@@ -1,53 +1,69 @@
 # Validation & Benchmark Report
 
-[← Back to README](../README.md) · [Installation](./installation.md) · [Architecture & CLI](./architecture.md)
+[← Back to README](../README.md) · [Installation](./installation.md) · [Architecture & CLI](./architecture.md) · [OSS Examples](./examples/README.md)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="./assets/benchmarks-dark.svg" />
   <source media="(prefers-color-scheme: light)" srcset="./assets/benchmarks-light.svg" />
-  <img src="./assets/benchmarks-light.svg" alt="ci-craft fixture benchmarks (N=11, Measured-Local) and summary ledger (Measured-CI-Live, Replayed-Trace-Fixture, Static-Lint)" width="100%" />
+  <img src="./assets/benchmarks-light.svg" alt="ci-craft isolated fixture benchmarks (N=11, Measured-Local) and summary ledger (Measured-CI-Live, Replayed-Trace-Fixture, Static-Lint)" width="100%" />
 </picture>
 
 *Summary chart provenance (`docs/assets/benchmarks-*.svg`): `Measured-Local` · `Measured-CI-Live` · `Replayed-Trace-Fixture` · `Static-Lint`.*
 
-The repository includes an isolated verification harness in [`tests/`](../tests/) (excluded from user installs) covering spec, link, SVG, and schema compliance (`tests/validate-skill.mjs`), unit + synthetic trace replay + report-parser + security regression tests (`tests/scripts.test.mjs`), and isolated temp-directory fixture benchmarks (`tests/benchmark-fixtures.mjs` using `process.hrtime.bigint()`, warmup runs, interleaved A/B ordering, and non-parametric stats).
+The repository includes an isolated verification harness in [`tests/`](../tests/) (excluded from user installs) covering spec, link, SVG, and schema compliance (`tests/validate-skill.mjs`), unit + synthetic trace replay + report-parser + security regression tests (`tests/scripts.test.mjs`), offline eval-grader verification (`evals/graders/run-graders.mjs --self-test`), and isolated temp-directory fixture benchmarks (`tests/benchmark-fixtures.mjs` using `process.hrtime.bigint()`, warmup runs, interleaved A/B ordering, and non-parametric stats).
 
 ---
 
-## Compliance, Unit, Replay & Packaging Gates (`v1.1.0` · `2026-12-07`)
+## Compliance, Unit, Replay & Packaging Gates (`v1.2.0` · `2026-12-07`)
 
 | Check / Command | Provenance | Result | Details |
 | :--- | :--- | :---: | :--- |
-| `node tests/validate-skill.mjs` | `Static-Lint` | **PASS (`13/13`)** | `exit 0` (`0` warn, `0` skip, `0` fail); `16/16` skill files within hard line & conservative `B/2.8` caps (`description: 867/1024`, `compatibility: 149/500`); `60` text files UTF-8 no-BOM strict LF (incl. `*.svg`); `138` exact-case relative links (`23` HTML) across `22` `.md` files; `14` YAML docs/blocks; `4` pinned workflow `uses:` (`7` allowlisted `owner/repo@sha`); `yaml@2.9.1` (`ISC`); `last_verified=2026-12-06` (`1d` old, `TTL=90d`); `6/6` SVGs strict XML/Camo OK; `baseline.json` + `evals/` (`20` triggers, `8` evals / `42` expectations) synced |
-| `node --test tests/scripts.test.mjs` | `Replayed-Trace-Fixture` / `Static-Lint` | **PASS (`67/67`)** | `exit 0` (`11.11s`); `9/9` suites passing (`0` fail) — includes all `41` original tests (`R1–R9`, `gitlab-per-second`), `P1-18..30` regressions, `P2-32/37/38/40..44`, `lib/baseline.mjs`, `windows-11-arm` pricing, Unicode bidi/ZW/OSC-ST/8-bit CSI, and `9` `analyze-tests.mjs` tests (JUnit/CTRF/Playwright, recursive `**` globs, `DOCTYPE`/`ENTITY` rejection) |
-| `node skills/ci-craft/scripts/audit-ci.mjs --root . --mode all --fail-on-error` | `Static-Lint` | **PASS (`0` findings)** | `exit 0`; self-dogfooding audit of `.github/workflows/ci.yml` (`0/0/0/0`); `axes: { C1, T2, P3, O1 }`, `flags: []` (`source_files: 6`, `test_files: 3`, `loc: 1946`); also gated on every commit in `.github/workflows/ci.yml` |
-| `gh skill publish --dry-run` | `Static-Lint` | **PASS** | Executed once inside `validate-skill.mjs` Check #11; surfaces missing tag-protection ruleset as an informational `[NOTE]` until a `refs/tags/v*` ruleset is enabled |
-| `npx skills add ./ --list` | `Static-Lint` | **PASS (`1` skill)** | `exit 0` (`Found 1 skill: ci-craft`, zero duplication with `.claude-plugin/marketplace.json`, no `skills-lock.json` written; verified locally during release validation) |
+| `node tests/validate-skill.mjs` | `Static-Lint` | **PASS (`13/13`)** | `16/16` skill files within hard line & conservative `B/2.8` caps (`description: 765/1024`, `compatibility: 97/500`); all repo text files UTF-8 no-BOM strict LF (incl. `*.svg`); all exact-case relative MD/HTML links across repo `.md` files; YAML docs/blocks parsed via `yaml` (`ISC`); pinned workflow `uses:` bound against `owner/repo@<40-hex>` allowlist; `last_verified=2026-12-07` (`TTL=90d`); `6/6` SVGs strict XML/Camo OK; `baseline.json` + `evals/` (`40` triggers, `10` tasks / `61` deterministic checks) synced |
+| `node --test tests/scripts.test.mjs` | `Replayed-Trace-Fixture` / `Static-Lint` | **PASS (`124/124`)** | `exit 0` (`9.51s`); `13/13` suites passing (`0` fail) — unit, negative CLI, regression, security sanitization (Unicode Tags, variation selectors, Zalgo), `lib/baseline.mjs`, `R1–R9` + GitLab trace replay, `analyze-tests.mjs` (`JUnit`, `CTRF`, `Playwright`, `go-json`, `vitest-json`, `.NET TRX` with DTD/XXE rejection), and `calc-breakeven.mjs` (`cache`, `split`, `bench`, `flake` SPRT, `runner`, `verify-report`) |
+| `node evals/graders/run-graders.mjs --self-test` | `Static-Lint` | **PASS (`10/10`)** | `10/10` tasks pass golden-pass (`100%`) and golden-fail detection (`61/61` deterministic checks across `outcome_checks` + `protocol_checks`), plus `json_path` helper check |
+| `node skills/ci-craft/scripts/audit-ci.mjs --root . --mode all --fail-on-error` | `Static-Lint` | **PASS (`0` findings)** | `exit 0`; self-dogfooding audit of `.github/workflows/ci.yml` (`0/0/0/0`); `axes: { C1, T2, P3, O1 }`, `flags: []` (`source_files: 10`, `test_files: 6`, `loc: 3190`); gated on every commit in `.github/workflows/ci.yml` |
+| `gh skill publish --dry-run` | `Static-Lint` | **PASS (`ok`)** | Executed inside `validate-skill.mjs` Check #11; `refs/tags/v*` ruleset `28923667` active; returns `ok` |
+| `npx skills add ./ --list` | `Static-Lint` | **PASS (`1` skill)** | `Found 1 skill: ci-craft` (no duplicate entries across `.claude-plugin`, `.cursor-plugin`, `.codex-plugin`, or `.agents/plugins`, no `skills-lock.json` written) |
 
 ---
 
-## Isolated Fixture Benchmarks — `v1.1.0` (`N = 11` Interleaved Pairs)
+## Isolated Fixture Benchmarks — `v1.2.0` (`N = 11` Interleaved Pairs)
 
-> **Recorded Host Environment (`2026-12-07T09:11:42.483Z`, pre-tag `v1.1.0` verification on base `482ab7a`):** `win32 10.0.26300 x64` · `AMD Ryzen AI 9 365 w/ Radeon 880M` (`20` logical cores) · `Node v24.21.0` · `W = 2` unrecorded warmup runs, `N = 11` measured interleaved A/B pairs (`--runs 11`, `process.hrtime.bigint()`), `R = 20` stability repeats · `0` temp leftovers (`TEMP_BEFORE=0`, `TEMP_AFTER=0`). *(Note: CI runs `benchmark-fixtures.mjs` with its fast default `--runs 7` smoke count; pass `--runs 11` locally to match this table.)*
+> **Recorded Host Environment (`2026-12-07T15:13:50.639Z`, pre-tag `v1.2.0` verification on base `fa17662`):** `win32 10.0.26300 x64` · `AMD Ryzen AI 9 365 w/ Radeon 880M` (`20` logical cores) · `Node v24.21.0` · `W = 2` unrecorded warmup runs, `N = 11` measured interleaved A/B pairs (`--runs 11`, `process.hrtime.bigint()`), `R = 20` stability repeats · `0` temp leftovers (`TEMP_BEFORE=0`, `TEMP_AFTER=0`). *(CI runs `benchmark-fixtures.mjs` with its fast default `--runs 7` smoke count; pass `--runs 11` locally to match this table.)*
 >
 > **Scope & Statistical Caveats:** All results below come from **isolated local `os.tmpdir()` fixture repositories and synthetic trace replays — NOT live cloud CI runner telemetry**. Do not extrapolate local millisecond wall-clock timings 1:1 to GitHub-hosted or GitLab-hosted runners. At `N = 11`, **`low_sample_warning: false`** (`N >= 10`), while **`p95_unreliable: true`** (`N < 20`), so R-7 interpolated `p95` is reported alongside `max` rather than used as a decision gate; verdicts require two-sided Mann-Whitney U (`p < 0.05`) **AND** the noise-floor gate (`|Δp50| > max(10%, 2 × MAD_before)`), with `iqr_separated` reported as a corroborating diagnostic.
 
-### `v1.1.0` Fixture Results (`5/5` Passed · `42/42` Checks · `0` Temp Leftovers)
+### `v1.2.0` Fixture Results (`5/5` Passed · `42/42` Checks · `0` Temp Leftovers)
 
 | Fixture | Provenance | Checks | Key Measured & Static Results |
 | :--- | :--- | :---: | :--- |
-| **Fixture 1 — Bootstrap** *(zero tests, zero CI)* | `Static-Lint`, `Measured-Local` | **PASS (`7/7`)** | Detected `C1/T0/P0/O0` → `bootstrap`; generated `node:test` suite passed `5/5` (`p50 = 0.1944s`, `IQR = 0.0105s`, range `0.171s–0.3227s`); flipped-discount mutant killed (`true`); `0` crit/high findings (`2` total: medium unpinned `# pin via pinact`) |
-| **Fixture 2 — Accelerate & Stabilize** *(24 tests, `48 === 48` programmatically counted `assert.*` calls, `pbkdf2Sync` 360k iters; `beforeEach`→`before` hoisting + parallel execution)* | `Static-Lint`, `Measured-Local` | **PASS (`10/10`)** | **Speed (`N = 11`†):** `p50` **`1.3439s`** (`IQR = 0.0902s`, `MAD = 0.0491s`, `p95 = 1.4461s`, `max = 1.4638s`) → **`0.2188s`** (`IQR = 0.0093s`, `MAD = 0.0036s`, `p95 = 0.2426s`, `max = 0.2485s`) · **`6.1421x`** speedup (**`-83.72%`**, `Δ = -1.1251s`, `iqr_separated: true`, `U = 0`, `p = 0.000003` via `exact-dp`, noise floor `0.1344s`, **`IMPROVED`**). **Race stabilization (`R = 20`):** deterministic unawaited timer race went **`20/20` pre-fix fail → `20/20` post-fix pass** (`0` `sleep()` calls added). **Static audit:** **`35` findings across `16` unique GHA rules** → **`0` crit/high** (`6` total: medium unpinned `# pin via pinact`) |
-| **Fixture 3 — Monorepo Partial Retrofit** *(3 active pkgs + deleted legacy dir)* | `Static-Lint`, `Measured-Local` | **PASS (`16/16`)** | Detected `C3`, `services/backend` (`T2`, `in_ci: true`), `apps/frontend` (`T0`, `in_ci: false`), `packages/shared` reverse-deps `["apps/frontend", "services/backend"]`; existing `services/backend/` untouched; **`7/7`** git `ACMRD` change-detection cases pass (`docs-only → []`, `frontend-only`, `backend-only`, `shared-transitive → ["backend","frontend","shared"]`, `root-workflow-fail-open`, `deleted-legacy-guard → []`, `deleted-file-in-shared → ["backend","frontend","shared"]`). **Frontend selective (`N = 11`†):** `p50` **`0.3229s`** (`IQR = 0.0253s`, `MAD = 0.0128s`, `p95 = 0.3875s`, `max = 0.4039s`) → **`0.1193s`** (`IQR = 0.0124s`, `MAD = 0.0064s`, `p95 = 0.1393s`, `max = 0.1401s`) · **`2.7066x`** (**`-63.05%`**, `Δ = -0.2036s`, `U = 0`, `exact-dp` `p = 0.000003`, noise floor `0.0323s`, **`IMPROVED`**). **Docs skip (`N = 11`†, no-op skip exit excl. `git diff`):** `p50` **`0.2761s`** (`IQR = 0.0153s`, `MAD = 0.0091s`, `p95 = 0.3583s`, `max = 0.4193s`) → **`0.0367s`** (`IQR = 0.0026s`, `MAD = 0.002s`, `p95 = 0.0401s`, `max = 0.0407s`) · **`7.5232x`** (**`-86.71%`**, `Δ = -0.2394s`, `U = 0`, `normal-tie-corrected` `p = 0.000081`, noise floor `0.0276s`, **`IMPROVED`**) |
+| **Fixture 1 — Bootstrap** *(zero tests, zero CI)* | `Static-Lint`, `Measured-Local` | **PASS (`7/7`)** | Detected `C1/T0/P0/O0` → `bootstrap`; generated `node:test` suite passed `5/5` (`p50 = 0.1549s`, `IQR = 0.0085s`, range `0.1478s–0.2303s`); flipped-discount mutant killed (`true`); `0` crit/high findings (`2` total: medium unpinned `# pin via pinact`) |
+| **Fixture 2 — Accelerate & Stabilize** *(24 tests, `48 === 48` programmatically counted `assert.*` calls, `pbkdf2Sync` 360k iters; `beforeEach`→`before` hoisting + parallel execution)* | `Static-Lint`, `Measured-Local` | **PASS (`10/10`)** | **Speed (`N = 11`†):** `p50` **`1.2608s`** (`IQR = 0.0078s`, `MAD = 0.0041s`, `p95 = 1.2971s`, `max = 1.3213s`) → **`0.1926s`** (`IQR = 0.0055s`, `MAD = 0.0032s`, `p95 = 0.1985s`, `max = 0.2004s`) · **`6.5462x`** speedup (**`-84.72%`**, `Δ = -1.0682s`, `iqr_separated: true`, `U = 0`, `p = 0.000002835` via `exact-dp`, noise floor `0.1261s`, **`IMPROVED`**). **Race stabilization (`R = 20`):** deterministic unawaited timer race went **`20/20` pre-fix fail → `20/20` post-fix pass** (`0` `sleep()` calls added). **Static audit:** **`38` findings across `17` unique GHA rules** *(adds `GHA-ARTIFACT-ARCHIVE-FALSE`)* → **`0` crit/high** (`6` total: medium unpinned `# pin via pinact`) |
+| **Fixture 3 — Monorepo Partial Retrofit** *(3 active pkgs + deleted legacy dir)* | `Static-Lint`, `Measured-Local` | **PASS (`16/16`)** | Detected `C3`, `services/backend` (`T2`, `in_ci: true`), `apps/frontend` (`T0`, `in_ci: false`), `packages/shared` reverse-deps `["apps/frontend", "services/backend"]`; existing `services/backend/` untouched; **`7/7`** git `ACMRD` change-detection cases pass (`docs-only → []`, `frontend-only`, `backend-only`, `shared-transitive → ["backend","frontend","shared"]`, `root-workflow-fail-open`, `deleted-legacy-guard → []`, `deleted-file-in-shared → ["backend","frontend","shared"]`). **Frontend selective (`N = 11`†):** `p50` **`0.2643s`** (`IQR = 0.006s`, `MAD = 0.0025s`, `p95 = 0.3065s`, `max = 0.3237s`) → **`0.0979s`** (`IQR = 0.0022s`, `MAD = 0.0011s`, `p95 = 0.1097s`, `max = 0.1198s`) · **`2.6997x`** (**`-62.96%`**, `Δ = -0.1664s`, `U = 0`, `normal-tie-corrected` `p = 0.0000808`, noise floor `0.0264s`, **`IMPROVED`**). **Docs skip (`N = 11`†, no-op skip exit excl. `git diff`):** `p50` **`0.2611s`** (`IQR = 0.0025s`, `MAD = 0.0013s`, `p95 = 0.2677s`, `max = 0.269s`) → **`0.033s`** (`IQR = 0.001s`, `MAD = 0.0006s`, `p95 = 0.0341s`, `max = 0.0343s`) · **`7.9121x`** (**`-87.36%`**, `Δ = -0.2281s`, `U = 0`, `normal-tie-corrected` `p = 0.0000808`, noise floor `0.0261s`, **`IMPROVED`**) |
 | **Fixture 4A — Offline / Air-Gapped** | `Static-Lint` | **PASS (`5/5`)** | `audit-ci.mjs` exits `0` with valid JSON; live `profile-ci.mjs --repo example/offline-repo` (with auth tokens cleared and `PATH` stripped) exits `1` with structured JSON error (`Live gh failed: spawnSync gh ENOENT`) and no uncaught stack trace |
 | **Fixture 4B — GitLab CI Static Audit** | `Static-Lint` | **PASS (`4/4`)** | Valid YAML before & after; caught **`6/6`** `GL-*` defects (`GL-ARTIFACT-NO-EXPIRE`, `GL-CACHE-NO-KEY-FILES`, `GL-CACHE-PULL-PUSH`, `GL-NO-INTERRUPTIBLE`, `GL-NO-NEEDS-DAG`, `GL-NO-RULES-CHANGES`) → **`0`** findings after |
 
 *† Sample-size flag: `N = 11` (`low_sample_warning: false`, `p95_unreliable: true` since `N < 20`). Every A/B pair satisfied Mann-Whitney U `p < 0.05`, the practical noise-floor gate, and corroborating `iqr_separated: true`.*
 
 <details>
+<summary>Historical <code>v1.1.0</code> <code>N = 11</code> Fixture Snapshot (<code>2026-12-07T09:11:42.483Z</code>, <code>5/5</code> fixtures · <code>42/42</code> checks)</summary>
+
+Recorded on the same 20-core Windows host (`Node v24.21.0`, `W = 2`, `N = 11`, `R = 20`) prior to tagging `v1.1.0` (`cb9c20b`, base `482ab7a`, `13/13` spec checks, `67/67` script tests across `9` suites):
+
+| Metric | Provenance | `v1.1.0` Before `p50` | `v1.1.0` After `p50` | Speedup / Delta | Stats |
+| :--- | :--- | :---: | :---: | :---: | :--- |
+| **F1 — Bootstrap** (`7/7`, `5/5` pass) | `Measured-Local` | — | `0.1944s` | — | `IQR = 0.0105s`, range `0.171s–0.3227s`, mutant killed |
+| **F2 — Accelerate & Stabilize** (`10/10`, `48 === 48`) | `Measured-Local` | `1.3439s` | `0.2188s` | **`6.1421x`** (`-83.72%`, `Δ -1.1251s`) | `U = 0`, `p = 0.000003` (`exact-dp`), `20/20` race fixed, `35` findings (`16` rules) → `0` crit/high |
+| **F3 — Frontend selective** (`16/16`, `7/7` `ACMRD`) | `Measured-Local` | `0.3229s` | `0.1193s` | **`2.7066x`** (`-63.05%`, `Δ -0.2036s`) | `U = 0`, `p = 0.000003` (`exact-dp`), noise floor `0.0323s` |
+| **F3 — Docs skip** (excl. `git diff`) | `Measured-Local` | `0.2761s` | `0.0367s` | **`7.5232x`** (`-86.71%`, `Δ -0.2394s`) | `U = 0`, `p = 0.000081` (`normal-tie-corrected`), noise floor `0.0276s` |
+| **F4A / F4B** (`5/5` + `4/4`) | `Static-Lint` | — | — | `6/6` `GL-*` → `0` | Offline JSON error without stack trace |
+
+</details>
+
+<details>
 <summary>Historical <code>v1.0.0</code> <code>N = 11</code> Fixture Snapshot (<code>2026-12-06T10:26:29.131Z</code>, <code>5/5</code> fixtures · <code>41/41</code> checks)</summary>
 
-Recorded on the same 20-core Windows host (`Node v24.21.0`, `W = 2`, `N = 11`, `R = 20`) prior to tagging `v1.0.0` (`10d56cf`, `11/11` spec checks, `41/41` script tests; `39` text files / `17` links at `10d56cf`, `42` text files / `23` links after `482ab7a`):
+Recorded on the same 20-core Windows host (`Node v24.21.0`, `W = 2`, `N = 11`, `R = 20`) prior to tagging `v1.0.0` (`10d56cf`, `11/11` spec checks, `41/41` script tests):
 
 | Metric | Provenance | `v1.0.0` Before `p50` | `v1.0.0` After `p50` | Speedup / Delta | Stats |
 | :--- | :--- | :---: | :---: | :---: | :--- |
@@ -61,82 +77,86 @@ Recorded on the same 20-core Windows host (`Node v24.21.0`, `W = 2`, `N = 11`, `
 
 ---
 
-## Live Cloud CI Self-Dogfooding (`Measured-CI-Live`)
+## Live Cloud CI Self-Dogfooding (`Measured-CI-Live`, `N = 5`)
 
-Completed pushes to `main` on [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) prior to publishing `v1.1.0`:
+All **`5`** completed pushes to `main` on [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) as of `2026-12-07` (runs `47639177754` and `47646495152` ran `3` jobs; starting with `v1.1.0` `47793400114`, the Node `22`/`24` matrix runs `4` jobs). For external real-world repositories, see **[`docs/examples/`](./examples/README.md)**.
 
-| Run ID | Commit / Ref | Window (UTC) | Conclusion | Critical Path | Queue | Exec Sum | Billed Min | Private-List Eq. *(Public Actual)* |
-| :--- | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| [`47639177754`](https://github.com/bilalabic/ci-craft/actions/runs/47639177754) | `10d56cf` (`v1.0.0`) | `2026-12-06T10:34:36Z → 10:35:21Z` | `success` | **`39s`** | `6s` | `48s` | `3 min` | `$0.014` *(**`$0.00`**)* |
-| [`47646495152`](https://github.com/bilalabic/ci-craft/actions/runs/47646495152) | `482ab7a` (`main`) | `2026-12-06T11:56:49Z → 11:57:50Z` | `success` | **`52s`** | `7s` | `60s` | `3 min` | `$0.014` *(**`$0.00`**)* |
-| **Combined (`N = 2`)** | `low_sample_warning: true` | `2` passing runs | `2/2` | **`p50: 45.5s`** | **`6.5s`** *(`12.5%`)* | `108s` | `6 min` | `$0.028` / `$0.014` per ok *(**`$0.00`**)* |
+| Run ID | Commit / Ref | Window (UTC) | Jobs | Conclusion | Critical Path | Queue *(non-overlap)* | Exec Sum | Billed Min | Private-List Eq. *(Public Actual)* |
+| :--- | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| [`47639177754`](https://github.com/bilalabic/ci-craft/actions/runs/47639177754) | `10d56cf` (`v1.0.0`) | `2026-12-06T10:34:36Z → 10:35:21Z` | `3` | `success` | **`39s`** | `5s` *(raw `6s`)* | `48s` | `3 min` | `$0.014` *(**`$0.00`**)* |
+| [`47646495152`](https://github.com/bilalabic/ci-craft/actions/runs/47646495152) | `482ab7a` (`main`) | `2026-12-06T11:56:49Z → 11:57:50Z` | `3` | `success` | **`52s`** | `7s` | `60s` | `3 min` | `$0.014` *(**`$0.00`**)* |
+| [`47793400114`](https://github.com/bilalabic/ci-craft/actions/runs/47793400114) | `cb9c20b` (`v1.1.0`) | `2026-12-07T09:46:37Z → 09:47:33Z` | `4` | `success` | **`52s`** | `4s` | `102s` | `4 min` | `$0.020` *(**`$0.00`**)* |
+| [`47794264673`](https://github.com/bilalabic/ci-craft/actions/runs/47794264673) | `823a518` (`main`) | `2026-12-07T09:51:41Z → 09:52:35Z` | `4` | `success` | **`49s`** | `3s` | `97s` | `4 min` | `$0.020` *(**`$0.00`**)* |
+| [`47796643777`](https://github.com/bilalabic/ci-craft/actions/runs/47796643777) | `fa17662` (`main`) | `2026-12-07T10:05:48Z → 10:06:49Z` | `4` | `success` | **`55s`** | `3s` | `106s` | `4 min` | `$0.020` *(**`$0.00`**)* |
+| **Combined (`N = 5`)** | `low_sample_warning: true` | `5` passing runs | `3–4` | **`5/5`** | **`p50: 52s`** | **`p50: 4s`** *(`8.18%`)* | **`413s`** | **`18 min`** | **`$0.088` / `$0.0176` avg** *(**`$0.00`**)* |
 
-### Job Breakdown — Run `47646495152` (`482ab7a`, `main`)
+*Note on run `47639177754` queue time: `profile-ci.mjs` reports `5s` of non-overlapping wait outside active job execution (raw union queue across all `3` jobs was `6s`; combined `N = 5` non-overlapping total is `22s` vs. `25s` raw union).*
 
-| Job | Provenance | Conclusion | Duration | Notes |
+### Latest Run Job Breakdown — `47796643777` (`fa17662`, `main`)
+
+| Job | Runner | Conclusion | Duration | Started → Completed (UTC) |
 | :--- | :--- | :---: | :---: | :--- |
-| `Validate & Test` | `Measured-CI-Live` | `success` | **`47s`** | `validate-skill.mjs` `11/11` PASS (`42` text files, `23` links); `scripts.test.mjs` `41/41`; `benchmark-fixtures.mjs` `5/5` (`N = 7` default CI smoke, `32s`) |
-| `Workflow Lint` | `Measured-CI-Live` | `success` | **`8s`** | `actionlint 1.7.12` (SHA256 verified) + `zizmor 1.33.1` passed |
-| `CI Gate` (`ubuntu-slim`) | `Measured-CI-Live` | `success` | **`5s`** | Required upstream jobs aggregator gate enforced |
-
-### Job Breakdown — Run `47639177754` (`10d56cf`, `v1.0.0` Release Baseline)
-
-- **Release Tag:** [`v1.0.0`](https://github.com/bilalabic/ci-craft/releases/tag/v1.0.0) (annotated tag `f41188fd2c903b87c97a0a561b025841555d593c`, published `2026-12-06T10:36:31Z`; run passed on `main` right before tagging).
-- **Public Raw Artifact Check (`v1.0.0`):** Unauthenticated `HEAD` on `raw.githubusercontent.com/bilalabic/ci-craft/v1.0.0/skills/ci-craft/SKILL.md` returned `HTTP 200` with uncompressed `content-length: 12331` bytes (`6,205` bytes wire-compressed).
-
-| Job | Provenance | Conclusion | Duration | Started → Completed (UTC) | Verified Output |
-| :--- | :--- | :---: | :---: | :--- | :--- |
-| [`Validate & Test`](https://github.com/bilalabic/ci-craft/actions/runs/47639177754/job/146049360327) | `Measured-CI-Live` | `success` | `37s` | `10:34:38Z` → `10:35:15Z` | Node `v24.22.3` (`linux 7.0.0-1020-azure x64`); `validate-skill.mjs` `11/11`; `scripts.test.mjs` `41/41`; `benchmark-fixtures.mjs` `5/5` (`N = 7` CI smoke, `23s`); `gh skill publish --dry-run` exit `0` |
-| [`Workflow Lint`](https://github.com/bilalabic/ci-craft/actions/runs/47639177754/job/146049360619) | `Measured-CI-Live` | `success` | `9s` | `10:34:39Z` → `10:34:48Z` | `actionlint 1.7.12` (SHA256 checksum `OK`); `zizmor 1.33.1` workflow security audit passed |
-| [`CI Gate`](https://github.com/bilalabic/ci-craft/actions/runs/47639177754/job/146049543090) (`ubuntu-slim`) | `Measured-CI-Live` | `success` | `2s` | `10:35:18Z` → `10:35:20Z` | Required upstream jobs aggregator gate enforced |
+| [`Validate & Test (Node 24)`](https://github.com/bilalabic/ci-craft/actions/runs/47796643777/job/146551944837) | `ubuntu-24.04` | `success` | **`52s`** | `10:05:51Z → 10:06:43Z` |
+| [`Validate & Test (Node 22)`](https://github.com/bilalabic/ci-craft/actions/runs/47796643777/job/146551945581) | `ubuntu-24.04` | `success` | **`42s`** | `10:05:51Z → 10:06:33Z` |
+| [`Workflow Lint`](https://github.com/bilalabic/ci-craft/actions/runs/47796643777/job/146551945512) | `ubuntu-24.04` | `success` | **`9s`** | `10:05:51Z → 10:06:00Z` |
+| [`CI Gate`](https://github.com/bilalabic/ci-craft/actions/runs/47796643777/job/146552467670) | `ubuntu-slim` | `success` | **`3s`** | `10:06:45Z → 10:06:48Z` |
 
 ---
 
 ## Live `profile-ci.mjs` Telemetry Summary (`Measured-CI-Live`)
 
-Re-verified live on `2026-12-07` against the GitHub Actions REST API (`exit 0`, `repo_visibility: "public"`, `rate_basis: "private-list-equivalent"`, explicit public-repo `$0.00` warning emitted):
+Captured live on `2026-12-07` against the GitHub Actions REST API (`exit 0`, `repo_visibility: "public"`, `rate_basis: "private-list-equivalent"`, `unfetched_runs: 0`):
 
 ```bash
-node skills/ci-craft/scripts/profile-ci.mjs --repo bilalabic/ci-craft --workflow ci.yml --limit 5 --format json
+node skills/ci-craft/scripts/profile-ci.mjs --repo bilalabic/ci-craft --workflow ci.yml --limit 10 --format json
 ```
 
-> **Sample-Size & Billing Caveats:** With `N = 2` completed runs (`47639177754` and `47646495152`), `profile-ci.mjs` raises **`low_sample_warning: true`** (`N < 10`; `p95_unreliable: true` for `N < 20`). On public repositories, GitHub's `/timing` endpoint reports `total_ms: 0` (**actual GitHub Actions charge: `$0.00`**); the `$0.014`/run figure (`2 × $0.006` `ubuntu-24.04` + `1 × $0.002` `ubuntu-slim`) is the **modeled private-runner list equivalent** (`rate_basis: "private-list-equivalent"`).
+> **Sample-Size & Billing Caveats:** With `N = 5` completed runs, `profile-ci.mjs` raises **`low_sample_warning: true`** (`N < 10`; `p95_unreliable: true` for `N < 20`). On public repositories, GitHub's `/timing` endpoint reports `total_ms: 0` (**actual GitHub Actions charge: `$0.00`**); modeled USD figures use private-runner list rates (`$0.014`/run for 3-job runs = `2 × $0.006` + `1 × $0.002`; **`$0.020`/run** for 4-job `v1.1.0+` runs = `3 × $0.006` + `1 × $0.002`; average **`$0.0176`/run** across `N = 5`).
 
-| Metric | Provenance | `v1.0.0` (`N = 1`, `47639177754`) | Combined (`N = 2`, `+ 47646495152`) |
-| :--- | :--- | :---: | :---: |
-| `total_runs` / `passing_runs` | `Measured-CI-Live` | `1` / `1` | `2` / `2` |
-| `repo_visibility` / `rate_basis` | `Measured-CI-Live` | — *(pre-`v1.1.0`)* | `public` / `private-list-equivalent` |
-| `billing_model` | `Measured-CI-Live` | `whole-minute-ceil` | `whole-minute-ceil` |
-| `critical_path_sec.p50` | `Measured-CI-Live` | **`39s`** | **`45.5s`** |
-| `queue_sec.p50` (`share_pct`) | `Measured-CI-Live` | `6s` (`13.33%`) | `6.5s` (`12.5%`) |
-| `exec_sum_sec` | `Measured-CI-Live` | `48s` | `108s` |
-| `rounding_waste_sec` | `Measured-CI-Live` | `132s` (`275%` of exec / `73.3%` of billed) | `252s` (`233.33%` of exec / `70.0%` of billed) |
-| `billed_min` *(incl. retries)* | `Measured-CI-Live` | `3` min (`3` min) | `6` min (`6` min) |
-| `est_usd_per_successful_run` | `Projected-Model` *(from `Measured-CI-Live`)* | `$0.014` *(public actual: **`$0.00`**)* | `$0.014` *(public actual: **`$0.00`**)* |
-| `retry_flake` | `Measured-CI-Live` | `0` retried (`0%`, `0` wasted min) | `0` retried (`0%`, `0` wasted min) |
-| `cache_quota` *(run `47639177754`)* | `Measured-CI-Live` | `115,179` / `10,737,418,240` B (`0%`, `0` SHA churn) | — |
-| `primary_bottleneck` | `Measured-CI-Live` | `exec` | `exec` |
-
-### Top Slow Steps — Baseline Run `47639177754`
-
-| Job | Step | `p50` Duration |
+| Metric | Provenance | `N = 5` (`bilalabic/ci-craft`, `ci.yml`) |
 | :--- | :--- | :---: |
-| `Validate & Test` | `Run isolated fixture benchmarks` *(default `N = 7`)* | `23s` |
-| `Validate & Test` | `Setup Node.js 24` | `4s` |
-| `Validate & Test` | `Run script unit and trace replay tests` | `2s` |
-| `Workflow Lint` | `Run zizmor workflow security audit` | `2s` |
+| `total_runs` / `passing_runs` | `Measured-CI-Live` | **`5` / `5`** |
+| `repo_visibility` / `rate_basis` | `Measured-CI-Live` | `public` / `private-list-equivalent` |
+| `billing_model` | `Measured-CI-Live` | `whole-minute-ceil` |
+| `critical_path_sec` (`p50` / `p95` / `IQR`) | `Measured-CI-Live` | **`52s`** / `54.4s` / `3s` *(range `39s–55s`)* |
+| `queue_sec` (`p50` / `total` / `raw_union` / `share_pct`) | `Measured-CI-Live` | **`4s`** / `22s` / `25s` / **`8.18%`** |
+| `run_start_queue_sec.p50` / `queue_sum_sec` | `Measured-CI-Live` | `2s` / `38s` |
+| `exec_sum_sec` | `Measured-CI-Live` | **`413s`** |
+| `billed_min` *(incl. retries)* | `Measured-CI-Live` | **`18 min`** (`18 min`) |
+| `rounding_waste_sec` | `Measured-CI-Live` | **`667s`** (`161.5%` of exec / **`61.76%`** of billed) |
+| `est_usd_total` / `est_usd_per_successful_run` | `Projected-Model` *(from `Measured-CI-Live`)* | `$0.088` / **`$0.0176`** avg *(4-job: `$0.020`; public actual: **`$0.00`**)* |
+| `retry_flake` | `Measured-CI-Live` | `0` retried (`0%`, `0` wasted min) |
+| `cache_quota` | `Measured-CI-Live` | `115,179 B` / `10 GiB` (`0%`, `0` SHA / `0` volatile keys) |
+| `primary_bottleneck` | `Measured-CI-Live` | **`exec`** |
+
+### Top Slow Jobs (`N = 5` Combined)
+
+| Job | `n` | `min` (s) | `p50` (s) | `max` (s) |
+| :--- | :---: | :---: | :---: | :---: |
+| `Validate & Test (Node 24)` | `3` | `43` | **`48`** | `52` |
+| `Validate & Test (Node 22)` | `3` | `37` | **`42`** | `43` |
+| `Validate & Test` *(pre-matrix `v1.0.0`)* | `2` | `37` | **`42`** | `47` |
+| `Workflow Lint` | `5` | `8` | **`9`** | `12` |
+| `CI Gate` (`ubuntu-slim`) | `5` | `2` | **`3`** | `5` |
+
+### External Public OSS Profiles
+
+For real read-only `Measured-CI-Live` profiles beyond this repository (showing both `exec`-bound and `cache`-bound projects, including volatile cache key churn above `10 GiB`), see:
+
+- **[`docs/examples/README.md`](./examples/README.md)** — index & billing caveat
+- **[`docs/examples/rhysd-actionlint.md`](./examples/rhysd-actionlint.md)** — MIT, Go / TS / Wasm (`N = 10`, `p50 = 110s`, `36.54%` rounding waste of billed, `primary_bottleneck: exec`)
+- **[`docs/examples/zizmorcore-zizmor.md`](./examples/zizmorcore-zizmor.md)** — MIT, Rust (`ci.yml`, `N = 10`, `102.95%` cache quota warning + `10` volatile keys, `primary_bottleneck: cache`)
 
 ---
 
 ## Reproducing Locally
 
-Install dev dependencies (`yaml@2.9.1`, `ISC`, zero transitive deps) and run the full validation suite (use **`npm.cmd`** instead of bare `npm` in Windows PowerShell 5.1; `validate-skill.mjs` runs `gh skill publish --dry-run` internally as Check #11):
+Install dev dependencies (`yaml`, `ISC`, zero transitive deps) and run the full validation suite (use **`npm.cmd`** instead of bare `npm` in Windows PowerShell 5.1; `validate-skill.mjs` runs `gh skill publish --dry-run` internally as Check #11):
 
 ```bash
 npm ci --ignore-scripts
-node tests/validate-skill.mjs
-node skills/ci-craft/scripts/audit-ci.mjs --root . --mode audit --fail-on-error
-node --test tests/scripts.test.mjs
+npm run check                  # runs validate-skill.mjs --skip-gh, self-audit, scripts.test.mjs, run-graders.mjs --self-test
+node tests/validate-skill.mjs  # includes online gh skill publish --dry-run (Check #11)
 node tests/benchmark-fixtures.mjs
 ```
 

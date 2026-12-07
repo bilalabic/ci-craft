@@ -1,0 +1,19 @@
+{
+  "name": "ci-craft",
+  "description": "Cross-agent skill for full-lifecycle CI/CD and automated testing engineering.",
+  "author": {
+    "name": "bilalabic"
+  },
+  "homepage": "https://github.com/bilalabic/ci-craft",
+  "repository": "https://github.com/bilalabic/ci-craft",
+  "license": "Apache-2.0",
+  "keywords": [
+    "ci-cd",
+    "github-actions",
+    "gitlab-ci",
+    "test-automation",
+    "flaky-tests",
+    "workflow-security"
+  ],
+  "skills": "./skills/"
+}

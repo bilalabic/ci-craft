@@ -1,101 +1,94 @@
 # Platform Baseline
 
-`last_verified: 2026-12-06` | `ttl_days: 90` | JSON: `assets/baseline.json`
+`last_verified: 2026-12-07` | `ttl_days: 90` | JSON: `assets/baseline.json`
+Never downgrade newer majors. Refresh: `gh api repos/<o>/<r>/releases/latest --jq .tag_name`
 
-Never downgrade a newer major tag. Refresh: `gh api repos/<o>/<r>/releases/latest --jq .tag_name`
+## 1. GHA Tags (Node 24; self-hosted `>=v2.327.1`, Cache v2 `>=v2.320.1`)
 
-## 1. GitHub Actions Tags (Node 24)
+Pin w/ `pinact run` (`v5.0.2`). Runtime `node24` unless noted.
 
-Node 20 retired on hosted runners; self-hosted `>=v2.327.1` (`>=v2.320.1` Cache v2). Pin SHAs w/ `pinact run` (`v5.0.2`). Runtime `node24` unless noted.
-
-|Action|Tag (Patch)|Notes|
+|Action|Tag (Patch)|Note|
 |-|-|-|
-|actions/checkout|@v7 (7.0.1)|Blocks unsafe fork checkout on priv. events|
-|actions/cache|@v6 (6.1.0)|`restore`/`save@v6`; Cache v2; `cache-mode`|
-|actions/upload-artifact|@v7 (7.0.2)|`archive: false` ignores `name:` (409)|
-|actions/download-artifact|@v8 (8.0.2)|`digest-mismatch: error` default|
-|actions/setup-node|@v7 (7.2.0)|Auto-cache `npm` only w/ `packageManager`|
-|actions/setup-python|@v7 (7.1.0)|`pip`/`pipenv`/`poetry` (not `uv`)|
-|actions/setup-go|@v7 (7.1.0)|Auto-caches `GOMODCACHE`+`GOCACHE`|
-|actions/setup-java|@v6 (6.3.0)|No `@v7`; pair `setup-gradle@v6`|
-|actions/setup-dotnet|@v6 (6.1.0)|Strict `global.json`; `packages.lock.json`|
-|pnpm/action-setup|@v6 (6.1.1)|Before `setup-node`; `pnpm/setup@v3` v11+|
+|actions/checkout|@v7 (7.0.1)|Blocks unsafe fork checkout|
+|actions/cache|@v6 (6.1.0)|restore/save@v6; Cache v2|
+|actions/upload-artifact|@v7 (7.0.2)|`archive:false` ignores `name:`|
+|actions/download-artifact|@v8 (8.0.2)|`digest-mismatch: error`|
+|actions/setup-node|@v7 (7.2.0)|npm cache needs pkgMgr|
+|actions/setup-python|@v7 (7.1.0)|pip/pipenv/poetry|
+|actions/setup-go|@v7 (7.1.0)|GOMODCACHE+GOCACHE|
+|actions/setup-java|@v6 (6.3.0)|No `@v7`; pair setup-gradle|
+|actions/setup-dotnet|@v6 (6.1.0)|Needs `packages.lock.json`|
+|pnpm/action-setup|@v6 (6.1.1)|Before setup-node|
+|pnpm/setup|@v3 (3.2.0)|`node24`; standalone pnpm v11+ binary|
 |astral-sh/setup-uv|v10.4.2|No float `>=v8`; `36300bab3f61b84e19f32b6bd26b7897f3c7e951`|
-|docker/login-action|@v4 (4.8.0)|Replaces `@v3`|
-|docker/setup-buildx-action|@v4 (4.4.1)|`docker-container` driver|
-|docker/setup-qemu-action|@v4 (4.4.0)|Skip on `ubuntu-24.04-arm`|
-|docker/metadata-action|@v6 (6.2.0)|OCI tags/labels|
-|docker/build-push-action|@v7 (7.4.0)|BuildKit `#1512` (`--mount=type=cache`)|
-|docker/bake-action|@v7 (7.5.0)|`docker-bake.hcl` fan-out|
-|dorny/paths-filter|@v4 (4.0.3)|`pull-requests: read`; `push` depth `0`|
-|ruby/setup-ruby|@v1 (1.348.0)|Rolling `@v1`; `bundler-cache: true`|
-|taiki-e/install-action|@v2 (2.90.15)|`composite`; static CLIs|
-|jdx/mise-action|@v5 (5.5.0)|`node24` verified; polyglot|
+|docker/*|login@v4 (4.8.0), buildx@v4 (4.4.1), qemu@v4 (4.4.0), metadata@v6 (6.2.0), build-push@v7 (7.4.0), bake@v7 (7.5.0)|Skip qemu on ARM; BuildKit #1512|
+|dorny/paths-filter|@v4 (4.0.3)|`pull-requests: read`|
+|ruby/setup-ruby|@v1 (1.348.0)|Rolling `@v1`; `bundler-cache`|
+|taiki-e/install-action|@v2 (2.90.16)|`composite`; static CLIs|
+|jdx/mise-action|@v5 (5.5.0)|Polyglot|
 |Swatinem/rust-cache|@v2 (2.9.3)|LGPL-3.0 (`uses:` only)|
 |gradle/actions|@v6 (6.4.1)|Split lic.; `basic` MIT|
-|step-security/workflow-telemetry-action|@v2 (2.0.0)|Replaces `catchpoint`|
+|step-security/workflow-telemetry-action|@v2 (2.0.0)|Replaces catchpoint|
 
 ## 2. Hosted Runners & USD/min (Jan 1, 2026)
 
-`-39%` cut; private pools `$12`/`$18`/`$300` (Free/Pro-Team/Ent). Self-hosted `$0.002/m` **postponed**. Billing: `ceil(s/60)`. Public std (4c/16G Lin/Win) free.
+`-39%` cut; self-hosted fee postponed; billing `ceil(s/60)`; public std free.
+GA: `ubuntu-26.04`, `ubuntu-26.04-arm`, `ubuntu-latest->26.04`, `xcode-27`/`xcode-27-xlarge` (`2026-11-23`); VS 2026 label dep. (`2026-12-01`); Win `D:` ReFS (`2026-11-30`).
+Retired: `macos-13` (`2025-12-04`), `macos-14` (`2026-11-02`). Dep.: `ubuntu-22.04` (`2027-04-17`), `macos-15` (`2027-11-29`).
 
-|Standard|c/RAM/SSD|USD/m|Labels / Caveats|
+|Std|c/RAM/SSD|$/m|Labels / Caveat|
 |-|-|-|-|
-|Ubuntu Slim|1/5G/14G|.002|`ubuntu-slim`; 15m; **container (no Docker/`services:`)**|
-|Ubuntu x64|2/8G/14G|.006|`ubuntu-24.04`/`26.04` (`/dev/kvm`)|
-|Ubuntu ARM|2/8G/14G|.005|`ubuntu-24.04-arm` (**no `/dev/kvm`**)|
-|Windows|2/8G/14G|.010|`windows-2025`, `windows-11-arm`†|
-|macOS|3/7G;4/14G|.062|`macos-15`/`26` (M1), `*-intel`|
+|U-Slim|1/5G/14G|.002|`ubuntu-slim`, 15m, no Docker/`services:`|
+|U-x64|2/8G/14G|.006|`ubuntu-24.04`/`26.04` (`/dev/kvm`)|
+|U-ARM|2/8G/14G|.005|`ubuntu-24.04-arm`/`26.04-arm` (no kvm)|
+|Win|2/8G/14G|.010|`windows-2025`, std `windows-11-arm`†|
+|macOS|3/7G;4/14G|.062|`macos-15`/`26`, `xcode-27` (`-xlarge` .102)|
 
-Larger (public & private; ARM 33-40% cheaper 4-64c):
+Larger (Lx64/Larm/Wx64/Warm): 2c `.006/.005/-/.008†`; 4c `.012/.008/.022/.014`; 8c `.022/.014/.042/.026`; 16c `.042/.026/.082/.050`; 32c `.082/.050/.162/.098`; 64c `.162/.098/.322/.194`; 96c `.252/-/.552/-`. T4 GPU `.052/.102`; `macos_l` `.077`, `macos_xl` `.102` (cap 5/Ent 50); matrix 256; reusable 10/50.
+*†Std `windows-11-arm` `$0.010/min` vs 2c larger ARM `$0.008/min`.*
 
-|c|RAM/SSD|Lx64|Larm|Wx64|Warm|Limits / Extras|
-|-|-|-|-|-|-|-|
-|2|8G/75G|.006|.005|-|.008†|Std jobs: 20/40/60/500|
-|4|16G/150G|.012|.008|.022|.014|T4 GPU: .052 Lin/.102 Win|
-|8|32G/300G|.022|.014|.042|.026|`macos_xl` M2 Pro: .102|
-|16|64G/600G|.042|.026|.082|.050|`macos_l` Intel: .077|
-|32|128G/1.2T|.082|.050|.162|.098|macOS cap: 5 (Ent 50)|
-|64|256G/2T|.162|.098|.322|.194|Matrix max: 256/run|
-|96|384G/2T|.252|-|.552|-|Reusable: 10 lvl / 50 uniq|
+## 3. Cache v2 & EOLs
 
-*†2c larger Win ARM (`$0.008/min`) is cheaper than std `windows-11-arm` (`$0.010/min`).*
+- **Cache v2:** v1 off `2025-04-15`; 10 GB / 7d free; `~$0.07/GB-mo`; max 90d pub/365d priv; **`200 uploads/min` per-repo**.
+- **`cache-mode`:** **workflow/job-level** GHA keyword (`ACTIONS_CACHE_MODE`: `read|write|write-only|none`), NOT an `actions/cache@v6.1.0` `with:` input.
+- **EOLs:** `.NET 8/9` (`2026-11-10`->10/11); `Ruby 3.2` (`2026-03-31`), `3.3` approaching `2027-03-31`; `Node 20` (`2026-04-30`), `22` (`2027-04-30`, no Corepack 26); `Python 3.10`; `Go 1.24/1.25`; `PG 14`; **`gradle/build-cache-node` (`2026-12-31`)**.
 
-## 3. Cache v2 & Runtime EOLs
+## 4. Verified 2025-2026 Advisories & Sunsets
 
-- **Cache v2:** v1 off `2025-04-15`; min `cache` 3.4/4.2. Free `10 GB`/`7d` TTL; overage `~$0.07/GB-mo`; max `90d` pub/`365d` priv. **`cache-mode`:** `read|write|write-only|none` (low-trust `read`).
+|ID|Target|Fix / Note|
+|-|-|-|
+|CVE-2025-30154|reviewdog/action-setup @v1|>=v1.3.2 SHA|
+|CVE-2025-30066|tj-actions/changed-files <=45.0.7|git diff / paths-filter@v4|
+|CVE-2025-36852|@nx/*-cache buckets|dep 2026-05-21 -> OpenAPI|
+|CVE-2025-54416|tj-actions/branch-names <=8.2.1|>=9.0.0 SHA / $GITHUB_HEAD_REF|
+|CVE-2025-10894|nx (s1ngularity)|OIDC + env: + cooldown|
+|GHSA-pwf7-47c3-mfhx|j178/prek-action <=1.0.5|>=1.0.6 SHA|
+|CVE-2026-31976|xygeni/xygeni-action <6.4.0|03-03..10; >=6.4.0 SHA|
+|CVE-2026-33634|trivy-action / setup-trivy|KEV; >=0.35.0, **setup-trivy >=v0.3.1 SHA**|
+|CVE-2026-45321|TanStack OIDC (@tanstack/*)|KEV; environment: + zizmor online|
+|CVE-2026-85706|GitLab CE/EE 18.7..19.1.7|>=19.1.8 + rotate tokens|
+|GHSA-5xjx-3w67-w9x9|pypi-publish <=1.14.2|>=v1.14.3 SHA|
+|CVE-2026-12537|run-gemini-cli <0.1.22|>=v0.1.22; ban --yolo|
+|CVE-2026-85259|run-gemini-cli triage YAML|patch pre-2026-05-12 copied templates|
+|CVE-2026-47751|claude-code-action <1.0.74 (med)|>=v1.0.74 SHA|
+|CVE-2025-61260|Codex CLI <=0.23.0|disable untrusted repo MCP|
 
-|Runtime|EOL|Date|Active Targets|
+Sunsets/renames: catchpoint->`workflow-telemetry-action@v2`; `gh-actions-cache`->`gh cache`; BuildJet/Cirrus (`2026-03..06`)->hosted/`openai/tart`; Earthly (`2025-07-16`)->`bake-action@v7`; philips-labs->`github-aws-runners`; `dash0hq/otel-cicd-action`, `zizmorcore/zizmor`, `bktest`. Copyleft: LGPL `rust-cache`; AGPL `megalinter`, `ubicloud`; MPL `pytest-rerunfailures`.
+
+## 5. OIDC Publishing & Cooldown Units
+
+**npm classic tokens revoked `2025-12-09`** (OIDC or `<=90d` GAT). OIDC GA: npm, PyPI (`>=v1.14.3`), RubyGems, crates.io, NuGet. *Trap: `pnpm` `3` = 3 min, not 3 days.*
+
+|Tool|Key (File)|Unit|3-Day (Default)|
 |-|-|-|-|
-|.NET|8, 9|2026-11-10|10 LTS, 11 STS (2028-11-14)|
-|Ruby|3.2|2026-03-31|3.3, 3.4, 4.0 (2025-12-25)|
-|Node.js|20; 22|2026-04-30/2027-04-30|24 Maint. (2028-04-30), 26 LTS (2029-04-30, no Corepack)|
+|npm|min-release-age (.npmrc)|days|`min-release-age=3` (0)|
+|pnpm|minimumReleaseAge (pnpm-workspace.yaml)|**min**|`minimumReleaseAge: 4320` (v11: `1440`)|
+|Yarn Berry|npmMinimalAgeGate (.yarnrc.yml)|dur/min|`npmMinimalAgeGate: "3d"` (1d)|
+|Bun|minimumReleaseAge (bunfig.toml)|**sec**|`minimumReleaseAge = 259200` (off)|
+|uv|exclude-newer (pyproject.toml)|dur|`exclude-newer = "3 days"` (off)|
+|Dependabot|cooldown.default-days (dependabot.yml)|days|`default-days: 3` (3)|
+|Renovate|minimumReleaseAge (renovate.json)|dur|`"3 days"` (off)|
 
-## 4. Sunsets, Renames, CVEs & Licenses
+## 6. Managed Runners (`2026-12-07`; verify live)
 
-|Item|Kind|Date|Replacement / Fix|
-|-|-|-|-|
-|catchpoint telemetry|404|Pre-12/26|`step-security/workflow-telemetry-action@v2`|
-|gh-actions-cache|Archived|Pre-2026|Native `gh cache`|
-|BuildJet / Cirrus|Sunset|2026-03..06|Hosted/peer; `openai/tart` (FSL-1.1-ALv2)|
-|Earthly Cloud|Shutdown|2025-07-16|`docker/bake-action@v7` / `dagger`|
-|philips-labs runner|Rename|2025-01-16|`github-aws-runners/terraform-aws-github-runner`|
-|Other renames|Moved|2025-2026|`dash0hq/otel-cicd-action`, `zizmorcore/zizmor`, `bktest`|
-|tj-actions/changed-files|CVE-2025-30066|2025-03-14|`<=v45.0.7` -> `git diff`/`paths-filter@v4` (v47.0.6)|
-|Nx bucket caches|CVE-2025-36852|2025-06-10|CREEP 9.4; dep. `2026-05-21` -> OpenAPI HTTP|
-|gradle/actions@v6|Split lic.|2026|`cache-provider: basic` (MIT); `build-cache-node` EOL 2026-12-31|
-|Copyleft tools|License|Ongoing|LGPL: `rust-cache`; AGPL: `megalinter`, `grafana/shared-workflows`, `ubicloud`; MPL: `pytest-rerunfailures`|
-
-## 5. Managed Runners
-
-|Platform|Model|2c Lin*|Billing|Notes|
-|-|-|-|-|-|
-|Ubicloud|KVM|.00125-.002|Min|Linux; AGPL-3.0|
-|Blacksmith|Firecracker|~.004/.0025a|Min|Bare metal; Orgs|
-|WarpBuild|SaaS/BYOC|~.004|Min/BYOC|Warm pools `<10s`|
-|Namespace|Managed VM|~.004 base|1m min|NVMe; Mac 6c ~.06|
-|Depot|EC2 1-ten.|$20/2k sub|Sec|Docker/Bazel cache|
-|RunsOn|AWS BYOC|EC2+EUR 0-3.6k|AWS/sec|`>50k min/mo`|
-|ARC / tart|K8s / Mac|Self-hosted|HW|Kata; 2 Mac VMs/host|
-
-*\*`2026-12-06` USD/min ref (4c cold `1.37-2.54x` vs GHA); verify live.*
+Ubicloud `.00125-.002`/m (AGPL); Blacksmith `.004/.0025a`; WarpBuild `.004`; Namespace `.004` (Mac `~.06`); Depot `$20/2k` (sec); RunsOn AWS BYOC (`>50k m/mo`); ARC/`tart` (2 Mac VMs/host).

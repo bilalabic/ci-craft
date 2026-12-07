@@ -7,10 +7,10 @@
     "node": ">=22.0.0"
   },
   "scripts": {
-    "validate": "node tests/validate-skill.mjs",
+    "check": "node tests/validate-skill.mjs --skip-gh && node skills/ci-craft/scripts/audit-ci.mjs --root . --mode audit --fail-on-error && node --test tests/scripts.test.mjs && node evals/graders/run-graders.mjs --self-test",
     "test": "node --test tests/scripts.test.mjs",
-    "bench": "node tests/benchmark-fixtures.mjs",
-    "check": "node tests/validate-skill.mjs && node --test tests/scripts.test.mjs"
+    "validate": "node tests/validate-skill.mjs",
+    "bench": "node tests/benchmark-fixtures.mjs"
   },
   "devDependencies": {
     "yaml": "^2.7.0"
