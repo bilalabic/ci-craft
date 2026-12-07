@@ -1,0 +1,15 @@
+{"Time":"2026-12-07T12:00:00Z","Action":"start","Package":"example.invalid/app/calc"}
+{"Time":"2026-12-07T12:00:00Z","Action":"run","Package":"example.invalid/app/calc","Test":"TestAdd"}
+{"Time":"2026-12-07T12:00:00.12Z","Action":"output","Package":"example.invalid/app/calc","Test":"TestAdd","Output":"--- PASS: TestAdd (0.12s)\n"}
+{"Time":"2026-12-07T12:00:00.12Z","Action":"pass","Package":"example.invalid/app/calc","Test":"TestAdd","Elapsed":0.12}
+{"Time":"2026-12-07T12:00:00.13Z","Action":"pass","Package":"example.invalid/app/calc","Elapsed":0.13}
+{"Time":"2026-12-07T12:00:01Z","Action":"run","Package":"example.invalid/app/billing","Test":"TestTaxRounding"}
+{"Time":"2026-12-07T12:00:01.45Z","Action":"fail","Package":"example.invalid/app/billing","Test":"TestTaxRounding","Elapsed":0.45}
+{"Time":"2026-12-07T12:00:01.46Z","Action":"fail","Package":"example.invalid/app/billing","Elapsed":0.46}
+{"Time":"2026-12-07T12:00:02Z","Action":"run","Package":"example.invalid/app/net","Test":"TestLiveEndpoint"}
+{"Time":"2026-12-07T12:00:02.01Z","Action":"skip","Package":"example.invalid/app/net","Test":"TestLiveEndpoint","Elapsed":0.01}
+{"Time":"2026-12-07T12:00:03Z","Action":"run","Package":"example.invalid/app/cache","Test":"TestExpiry"}
+{"Time":"2026-12-07T12:00:03.80Z","Action":"fail","Package":"example.invalid/app/cache","Test":"TestExpiry","Elapsed":0.80}
+{"Time":"2026-12-07T12:00:04Z","Action":"run","Package":"example.invalid/app/cache","Test":"TestExpiry"}
+{"Time":"2026-12-07T12:00:04.25Z","Action":"pass","Package":"example.invalid/app/cache","Test":"TestExpiry","Elapsed":0.25}
+{"Time":"2026-12-07T12:00:04.26Z","Action":"pass","Package":"example.invalid/app/cache","Elapsed":1.06}

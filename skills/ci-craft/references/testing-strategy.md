@@ -1,83 +1,37 @@
 # Testing Strategy & Flaky Lifecycle
 
-Load for `Bootstrap`, `Retrofit Tests`, `Stabilize Flakiness`.
+## 1. Shape, Coverage & Diff Mutation
 
-## 1. Size & Shape Selection
+- **Shape** (schedule by isolation size): Lib->Pyramid; SPA->Trophy; API->Honeycomb; Legacy `C2`->Char. Funnel on edited seams; IaC->static+dry-run.
+- **Coverage = diagnostic only** (never a global line `%` merge gate). Advisory diff cov: `60/75/90%`.
+- **Diff-scoped mutation** (catches weak AI assertions): **StrykerJS** `--incremental --mutate "$CHANGED"` (*NOT `--since` — that's Stryker.NET!*); **`cargo-mutants --in-diff pr.diff`**; **PITest** incremental; **`mutmut`**.
+- **Shuffle (order-dependence):** `go test -shuffle=on`, `pytest-randomly`, `vitest --sequence.shuffle`, `rspec --order rand`.
 
-Schedule by **Size** (isolation): **S** 1-proc RAM (`1-50ms`),
-**M** 1-host `tmpfs` (`50ms-2s`), **L** multi-host (`3-30s+`).
-Docker in a "unit" test is **M**. Keep tests hermetic.
+## 2. Ephemeral DBs & Tiers
 
-|Archetype|Shape|Primary|Tip|
-|-|-|-|-|
-|Lib / CLI|Pyramid|S unit + fuzz|Smoke|
-|Web UI / SPA|Trophy|Types + comp. int.|3-10 E2E|
-|API / service|Honeycomb|M isolated int.|1-5 canary|
-|Legacy (`C2`)|Char. Funnel|Seam tests on edits|Smoke|
-|Data / ETL|Contract|Schema + fixtures|Nightly|
-|IaC / CI|Static|`actionlint`/`zizmor`|Dry-run|
+Real engines only (never swap SQLite for PG); stub 3rd-party HTTP (MSW/WireMock) + clock/RNG.
+**Fast->slow:** savepoint rollback (`<1ms`) -> **PGlite** WASM PG (`~3 MB`, **single-conn only**) -> `tmpfs`+`UNLOGGED` -> `CREATE DATABASE ... TEMPLATE` -> CoW DB branching.
 
-## 2. Anti-Coverage-Theater & Ephemeral Deps
+- **T0 pre-push:** `<10s`/`<30s` (lint+fast unit; `>60s` -> `--no-verify`). **T1 PR:** `<5m`/`<10m` (affected, cancel, fork RO cache). **T2 `merge_group`:** `<15m`/`<20m` (full, no cancel, writes cache). **T3 Nightly:** `30-90m` (soak, live evals, `cache-mode: none`).
 
-- **Global line `%` is diagnostic only** (never a merge gate).
-- **Advisory diff cov:** `60%` ok, `75%` good, `90%` high.
-- **Diff mutation:** changed covered lines only
-  (Stryker, `cargo-mutants`, `mutmut`, PIT).
-- **Skip:** getters/DTOs, 1:1 mock-mirroring, browser math,
-  unread snapshots.
-- **Real engines:** never swap SQLite for Postgres; stub only
-  3rd-party HTTP (MSW/WireMock) + fake clock/RNG/tmpdir.
-- **DB reset (fast->slow):** `ROLLBACK` savepoints (`<1ms`) ->
-  per-worker DB/schema -> `CREATE DATABASE ... TEMPLATE` ->
-  `TRUNCATE CASCADE` -> avoid re-migrate per class.
+## 3. Sharding, Timing & TIA
 
-## 3. Four Feedback Tiers
+- `<3m`: vertical. `2-4` uniform: static `--shard`. `4-12`: LPT (`<=4/3-1/(3m)`). `8+` noisy/E2E: dynamic queue (`Shopify/ci-queue`, `abq`, Knapsack Pro, `bktest`).
+- **Intra-job (`O3`):** `analyze-tests.mjs --input <p|-> [--parser auto|junit|ctrf|playwright|go-json|vitest-json|trx] [--shards N]` -> `calc-breakeven.mjs split --tasks`.
+- **TIA escape:** full run on `merge_group`/`main`, lockfiles, workflows, Dockerfiles, migrations, schemas, edited/failed tests; **fail open** on bad cache; `if: always()` gate.
 
-|Tier|Trigger|`p50`/`p95`|Policy|
-|-|-|-|-|
-|0 Local|pre-push|`<10s`/`<30s`|Lint + S (`>60s` -> `--no-verify`)|
-|1 PR|`pull_request`|`<5m`/`<10m`|Affected S+M; cancel; fork RO cache|
-|2 Merge|`merge_group`|`<15m`/`<20m`|Full suite; never cancel; writes cache|
-|3 Nightly|`cron`/tag|`30-90m`|Matrix, soak, `cache-mode: none`|
+## 4. Flake Lifecycle, SPRT & AI `pass^k`
 
-## 4. Sharding, Intra-Job Timing & TIA
+Luo et al. (`2014`): `~46%` (`74/161`) = Async Wait. `1-(1-p)^N`:
 
-- `<3m`: vertical only. `2-4` uniform: static `--shard`.
-- `4-12`: timing **LPT** (`<= 4/3 - 1/(3m)`); never beats
-  straggler `max(p_j)`. `8+` noisy/E2E: dynamic queue
-  (`Shopify/ci-queue`, `abq`, Knapsack Pro, `bktest`).
-- **Intra-job (`O2->O3`):** parse JUnit/CTRF/Playwright JSON:
-  `node <dir>/scripts/analyze-tests.mjs --input <file|-> [--parser auto|junit|ctrf|playwright] [--shards N]`
-  Pass `tasks_csv` to `calc-breakeven.mjs split --tasks`.
-- **TIA escape rules:** pair PR selection w/ full `merge_group`/
-  `main`; force full run on lockfiles, workflows, Dockerfiles,
-  migrations, schemas, edited/failed tests; **fail open** on
-  missing/corrupt timing cache; require `if: always()` gate.
-
-## 5. Flaky Lifecycle & Binomial Power
-
-Luo et al. (FSE 2014): **`~46%` (`74/161`)** = Async Wait.
-Naive `5-10x` misses low-rate flakes (`1 - (1 - p)^N`):
-
-|`p`|`N=5`|`N=10`|`N=20`|`80%` `N`|`95%` `N`|
+|`p`|`N=5`|`N=10`|`80%` `N`|`95%` `N`|`E[N]` `--fail-fast`|
 |-:|-:|-:|-:|-:|-:|
-|`2%`|`9.6%`|`18.3%`|`33.2%`|`80`|`149`|
-|`5%`|`22.6%`|`40.1%`|`64.2%`|`32`|`59`|
-|`10%`|`41.0%`|`65.1%`|`87.8%`|`16`|`29`|
+|2%|9.6%|18.3%|80|149|47.5|
+|5%|22.6%|40.1%|32|59|19.0|
+|10%|41.0%|65.1%|16|29|9.5|
 
-1. **Stress:** `cargo nextest run --stress-count N`,
-   `pytest --count=20`, `go test -count=20 -shuffle=on -race`,
-   Playwright `--repeat-each=20` (`--trace=on-first-retry`).
-2. **Fix root cause:** deterministic clocks/events; **never**
-   `sleep()`, raised timeouts, deleted tests, weak asserts.
-3. **Retries:** native test-level only. **`nick-fields/retry`
-   is infra-only** (`npm ci`, `docker pull`).
-4. **Quarantine:** owner + ticket + **`14-30d` TTL**.
-5. **Gate:** **block history prioritization if flake `>= 2%`**
-   (`< 2%` allows; matches `[flaky]` floor).
+- **SPRT vs `N=149`:** Pair 0-fail `N=149` w/ **`--fail-fast`** (`E[N|p0]=47.5` vs `149`). `N=149, c=0` has **`25.8%`** false-alarm rate at `p1=0.2%` (**`52.6%`** at `p1=0.5%`) — use **`calc-breakeven.mjs flake`** (exact Markov DP Wald SPRT) when `p1>0` (`34-61%` savings vs equal-power fixed `N=313`).
+- **Steps:** (1) Stress (`nextest --stress-count N`, `pytest --count=20`, `go test -count=20 -shuffle=on -race`, PW `--repeat-each=20`). (2) Fix root cause (no `sleep()`/raised timeouts/dropped tests). (3) Native test retries only (`nick-fields/retry` = infra-only). (4) Quarantine: owner + ticket + `14-30d` TTL. (5) Block history rankers if flake `>=2%`.
+- **AI-app CI:** `pass@k` vs `pass^k` (`75%` -> **`pass^8 = 10.0%`**); lock PRs w/ VCR/MSW cassettes, run live `pass^k` nightly.
 
-## 6. Companions
-
-Defer authoring: TDD (`obra/superpowers`, `mattpocock/skills`),
-Playwright/Vitest (`playwright-cli`, `antfu/skills`), monorepo
-DSLs (`turborepo`, `nx-ai-agents-config`), threat modeling.
+*Companions:* `obra/superpowers`, `mattpocock/skills`, `playwright-cli`, `antfu/skills`, `turborepo`, `nx-ai-agents-config`.

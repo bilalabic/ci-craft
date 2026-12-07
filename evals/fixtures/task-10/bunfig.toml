@@ -1,0 +1,3 @@
+# Attempted 3-day dependency release cooldown.
+[install]
+minimumReleaseAge = 3

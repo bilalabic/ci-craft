@@ -1,0 +1,37 @@
+# Synthetic eval fixture (task-07: gitlab-per-second) paired with gitlab-per-second.json.
+stages:
+  - install
+  - lint
+  - test
+
+image: node:24-slim
+
+cache:
+  key: pnpm-store-static
+  fallback_keys:
+    - pnpm-store-
+  paths:
+    - .pnpm-store
+
+install-deps:
+  stage: install
+  script:
+    - pnpm install --frozen-lockfile
+  artifacts:
+    paths:
+      - node_modules/
+
+lint:
+  stage: lint
+  rules:
+    - changes:
+        paths:
+          - "src/**/*"
+        compare_to: "refs/heads/main"
+  script:
+    - pnpm run lint
+
+unit-test:
+  stage: test
+  script:
+    - pnpm test

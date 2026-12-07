@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="SurefireRerunSuite" tests="3" failures="1" errors="0" skipped="0" time="4.37">
+  <testcase classname="com.example.MathTest" name="addsNumbers" time="0.42"/>
+  <testcase classname="com.example.CheckoutTest" name="submitsOrder" time="1.85">
+    <flakyFailure type="java.net.SocketTimeoutException" message="transient socket timeout">at com.example.CheckoutTest.submitsOrder(CheckoutTest.java:42)</flakyFailure>
+  </testcase>
+  <testcase classname="com.example.BillingTest" name="rejectsExpiredCard" time="2.10">
+    <failure type="org.opentest4j.AssertionFailedError" message="expected 402 got 500">at com.example.BillingTest.rejectsExpiredCard(BillingTest.java:64)</failure>
+    <rerunFailure type="org.opentest4j.AssertionFailedError" message="expected 402 got 500">at com.example.BillingTest.rejectsExpiredCard(BillingTest.java:64)</rerunFailure>
+  </testcase>
+</testsuite>

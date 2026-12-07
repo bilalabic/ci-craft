@@ -1,0 +1,8 @@
+{
+  "name": "monorepo-c3-fixture",
+  "private": true,
+  "packageManager": "pnpm@10.22.0",
+  "scripts": {
+    "test": "pnpm -r --if-present test"
+  }
+}

@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 476" width="1200" height="476" role="img" aria-labelledby="ar-t-light ar-d-light">
   <title id="ar-t-light">How ci-craft shapes a pipeline — architecture diagram</title>
-  <desc id="ar-d-light">Open-canvas architectural diagram matching SKILL.md: four diagnostic input splines (C codebase, T tests, P pipeline, O observability) converging through Detect (phase 1), Route diamond gate (5 routed modes: 2 solid active and 3 dashed dormant, at most 2 per PR), focal Baseline and Plan double-ring hub (phase 2), 3-tier nested Apply and Verify ring (phase 3), and terminal Re-measure and Report check (phase 4) inside an enveloping dashed Govern and Harden always-on overlay rail, above a three-stratum progressive-disclosure cutaway of skills/ci-craft/ with 8 conditional references, 4 CLI scripts, and assets/baseline.json.</desc>
+  <desc id="ar-d-light">Open-canvas architectural diagram matching SKILL.md: four diagnostic input splines (C codebase, T tests, P pipeline, O observability) converging through Inspect and Measure (phase 1), Route diamond gate (5 routed modes: 2 solid active and 3 dashed dormant, at most 2 per PR), focal Plan and Price double-ring hub (phase 2), 3-tier nested Apply and Verify ring (phase 3), and terminal Re-measure and Report check (phase 4) inside an enveloping dashed Govern and Harden always-on overlay rail, above a three-stratum progressive-disclosure cutaway of skills/ci-craft/ with 8 conditional references (at most 2 per task by default), 4 CLI scripts, and assets/baseline.json.</desc>
 
   <!-- Canvas -->
   <rect x="0" y="0" width="1200" height="476" fill="#f8f5ef"/>
@@ -76,13 +76,13 @@
   <rect x="933" y="167" width="66" height="16" fill="#f8f5ef"/>
   <text x="966" y="179" text-anchor="middle" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#1d724b">verified</text>
 
-  <!-- Phase 1: Detect -->
+  <!-- Phase 1: Inspect & Measure -->
   <g transform="translate(264, 188)">
     <circle cx="0" cy="0" r="24" fill="#f0ebe2" stroke="#1c1917" stroke-width="1.4"/>
     <circle cx="0" cy="0" r="14" fill="none" stroke="#6e675e" stroke-width="0.9" stroke-dasharray="2,2"/>
     <circle cx="0" cy="0" r="3.5" fill="#1c1917"/>
     <text x="0" y="-33" text-anchor="middle" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#5c564e">phase 1</text>
-    <text x="0" y="42" text-anchor="middle" font-family="'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" font-weight="600" fill="#1c1917">Detect</text>
+    <text x="0" y="42" text-anchor="middle" font-family="'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" font-weight="600" fill="#1c1917" paint-order="stroke" stroke="#f8f5ef" stroke-width="4" stroke-linejoin="round">Inspect &amp; Measure</text>
     <text x="0" y="57" text-anchor="middle" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#5c564e" paint-order="stroke" stroke="#f8f5ef" stroke-width="4" stroke-linejoin="round">&lt;30s inventory</text>
   </g>
 
@@ -96,7 +96,7 @@
     <text x="0" y="61" text-anchor="middle" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#5c564e">5 routed · ≤2 / PR</text>
   </g>
 
-  <!-- Phase 2: Baseline & Plan -->
+  <!-- Phase 2: Plan & Price -->
   <g transform="translate(658, 188)">
     <circle cx="0" cy="0" r="36" fill="#f5e7e1" stroke="#ad421c" stroke-width="1.75"/>
     <circle cx="0" cy="0" r="24" fill="none" stroke="#c26a4a" stroke-width="1" stroke-dasharray="3,2.5"/>
@@ -104,7 +104,7 @@
     <line x1="0" y1="-10" x2="0" y2="10" stroke="#ad421c" stroke-width="1.1"/>
     <circle cx="0" cy="0" r="4.5" fill="#ad421c"/>
     <text x="0" y="-44" text-anchor="middle" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#ad421c">phase 2 · focal</text>
-    <text x="0" y="54" text-anchor="middle" font-family="'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14.5" font-weight="600" fill="#1c1917">Baseline &amp; Plan</text>
+    <text x="0" y="54" text-anchor="middle" font-family="'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14.5" font-weight="600" fill="#1c1917">Plan &amp; Price</text>
     <text x="0" y="69" text-anchor="middle" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#ad421c">profile · breakeven</text>
   </g>
 
@@ -130,7 +130,7 @@
   </g>
 
   <!-- Marginalia -->
-  <text x="1152" y="128" text-anchor="end" font-family="'Instrument Serif', 'Iowan Old Style', Georgia, 'Times New Roman', serif" font-size="13.5" font-style="italic" fill="#4d4740">no vanity coverage claims</text>
+  <text x="1152" y="128" text-anchor="end" font-family="'Instrument Serif', 'Iowan Old Style', Georgia, 'Times New Roman', serif" font-size="13.5" font-style="italic" fill="#4d4740">provenance on every metric</text>
   <path d="M 1110 135 Q 1112 158 1084 175" fill="none" stroke="#499470" stroke-width="0.95" stroke-dasharray="3,3"/>
   <circle cx="1083" cy="176" r="2.1" fill="#1d724b"/>
 
@@ -173,7 +173,7 @@
     <rect x="529.5" y="371" width="16.5" height="8" rx="1.5" fill="#f8f5ef" stroke="#6e675e" stroke-width="1"/>
     <text x="562" y="379" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#ad421c">selective subset</text>
     <line x1="672" y1="375" x2="682" y2="375" stroke="#d8d1c5" stroke-width="1"/>
-    <text x="692" y="380" font-family="'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" fill="#4d4740">8 domain guides · loaded only when matched</text>
+    <text x="692" y="380" font-family="'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" fill="#4d4740">8 domain guides · ≤2 per task by default</text>
   </g>
   <line x1="48" y1="394" x2="1152" y2="394" stroke="#d8d1c5" stroke-width="0.9"/>
 
@@ -201,7 +201,7 @@
 
     <circle cx="232" cy="-3.5" r="4.5" fill="#f5e7e1" stroke="#ad421c" stroke-width="1.1"/>
     <circle cx="232" cy="-3.5" r="1.6" fill="#ad421c"/>
-    <text x="243" y="0">focal baseline hub</text>
+    <text x="243" y="0">focal planning hub</text>
 
     <circle cx="388" cy="-3.5" r="4.2" fill="#1d724b"/>
     <text x="399" y="0">verified report</text>

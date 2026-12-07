@@ -1,0 +1,31 @@
+# Synthetic eval fixture (task-06: monorepo-c3-asymmetric).
+# Existing required branch-protection check name: "CI Gate".
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test-all:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile && pnpm test
+
+  ci-gate:
+    name: CI Gate
+    runs-on: ubuntu-24.04
+    needs: [test-all]
+    steps:
+      - run: echo "gate passed"

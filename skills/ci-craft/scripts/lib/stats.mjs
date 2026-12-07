@@ -5,18 +5,31 @@ import { lstatSync, readFileSync, readSync, realpathSync, statSync } from 'node:
 import { pathToFileURL } from 'node:url';
 
 const MD_ESC = {
-  '`': '\\`', '|': '\\|', '<': '&lt;', '>': '&gt;', '[': '\\[', ']': '\\]', '*': '\\*', '_': '\\_',
+  '\\': '\\\\', '`': '\\`', '|': '\\|', '<': '&lt;', '>': '&gt;', '[': '\\[', ']': '\\]', '*': '\\*', '_': '\\_',
 };
 const WAIT_BUF = typeof SharedArrayBuffer === 'function' ? new Int32Array(new SharedArrayBuffer(4)) : null;
 
 export function roundTo(value, decimals = 2) {
   if (!Number.isFinite(value)) return 0;
-  const f = 10 ** decimals, r = Math.round((value + Math.sign(value) * 1e-12) * f) / f;
+  const f = 10 ** decimals, eps = decimals <= 10 ? Math.sign(value) * 1e-12 : 0, r = Math.round((value + eps) * f) / f;
   return Object.is(r, -0) ? 0 : r;
 }
 export const round2 = (value) => roundTo(value, 2);
 export const toPosix = (filePath) => String(filePath).replaceAll('\\', '/');
-export const escapeMd = (str) => String(str ?? '').replace(/[`|<>\[\]*_]/g, (c) => MD_ESC[c]);
+export const escapeMd = (str) => String(str ?? '').replace(/[\\`|<>\[\]*_]/g, (c) => MD_ESC[c]);
+
+export function maxOf(arr, fallback = -Infinity) {
+  if (!arr || !arr.length) return fallback;
+  let m = -Infinity;
+  for (let i = 0; i < arr.length; i += 1) { if (Number.isNaN(arr[i])) return NaN; if (arr[i] > m) m = arr[i]; }
+  return m;
+}
+export function minOf(arr, fallback = Infinity) {
+  if (!arr || !arr.length) return fallback;
+  let m = Infinity;
+  for (let i = 0; i < arr.length; i += 1) { if (Number.isNaN(arr[i])) return NaN; if (arr[i] < m) m = arr[i]; }
+  return m;
+}
 
 function readBoundedStdin(maxBytes) {
   const chunks = [], buf = Buffer.allocUnsafe(65536);
@@ -130,6 +143,9 @@ function erfc(x) {
   return x >= 0 ? r : 2 - r;
 }
 
+// Preserve precision for tiny positive p-values (avoid rounding 0 < p < 5e-7 to 0).
+const roundP = (p) => (!Number.isFinite(p) || p <= 0 ? 0 : (p >= 1 ? 1 : (p < 1e-4 ? Number(p.toPrecision(4)) : roundTo(p, 6))));
+
 function exactUntiedP(n1, n2, u) {
   const maxU = n1 * n2, dp = Array.from({ length: n1 + 1 }, () => new Float64Array(maxU + 1));
   dp[0][0] = 1;
@@ -143,7 +159,7 @@ function exactUntiedP(n1, n2, u) {
   let total = 0, tail = 0;
   const uFloor = Math.floor(u + 1e-9);
   for (let k = 0; k <= maxU; k += 1) { total += dp[n1][k]; if (k <= uFloor) tail += dp[n1][k]; }
-  return roundTo(Math.min(1, (2 * tail) / total), 6);
+  return roundP((2 * tail) / total);
 }
 
 // Exact permutation two-sided p-value via integer doubled-rank (2 * midrank) DP.
@@ -168,7 +184,7 @@ function exactTiedP(ranks2, n1, obsDR) {
     total += dp[n1][s];
     if (Math.abs(s - meanDR) >= dev) tail += dp[n1][s];
   }
-  return total > 0 ? roundTo(Math.min(1, tail / total), 6) : 1;
+  return total > 0 ? roundP(tail / total) : 1;
 }
 
 // Two-sided Mann-Whitney U: exact-dp (untied <=20), exact-dp-tied (<=10 or N<=14), normal else.
@@ -193,7 +209,7 @@ export function mannWhitneyU(a, b) {
   }
   const mu = (n1 * n2) / 2, v = N > 1 ? ((n1 * n2) / 12) * (N + 1 - tieSum / (N * (N - 1))) : 0;
   const p = v > 0 ? erfc((Math.max(0, Math.abs(u1 - mu) - 0.5) / Math.sqrt(v)) / Math.SQRT2) : 1;
-  return { u: round2(u), p_value: roundTo(Math.min(1, p), 6), method: 'normal-tie-corrected' };
+  return { u: round2(u), p_value: roundP(p), method: 'normal-tie-corrected' };
 }
 
 export function intervalUnionSeconds(intervals) {
@@ -210,11 +226,14 @@ export function intervalUnionSeconds(intervals) {
 
 const ANSI_RE = /\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|(?:\x1b\[|\x9b)[0-?]*[ -/]*[@-~]|\x1b[@-Z\\-_]/g;
 const CTRL_RE = /[\x00-\x1f\x7f-\x9f]+/g;
-const BIDI_ZW_RE = /[\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g;
+const BIDI_ZW_RE = /[\p{Cf}\u034f\u180b-\u180f\ufe00-\ufe0f\u{e0000}-\u{e007f}\u{e0100}-\u{e01ef}]/gu;
+const ZALGO_RE = /\p{M}{3,}/gu;
 export function sanitizeIdentifier(str, maxLen = 80) {
   if (str === null || str === undefined) return '';
   const cleaned = String(str)
-    .replace(ANSI_RE, '').replace(BIDI_ZW_RE, '').replace(CTRL_RE, ' ').replace(/\s+/g, ' ').trim();
-  if (maxLen < 1 || cleaned.length <= maxLen) return cleaned;
-  return maxLen === 1 ? '…' : `${cleaned.slice(0, maxLen - 1)}…`;
+    .replace(ANSI_RE, '').replace(BIDI_ZW_RE, '').replace(ZALGO_RE, '').replace(CTRL_RE, ' ').replace(/\s+/g, ' ').trim();
+  if (maxLen <= 0 || maxLen === Infinity || maxLen < 1) return cleaned;
+  const cps = [...cleaned];
+  if (cps.length <= maxLen) return cleaned;
+  return maxLen === 1 ? '…' : `${cps.slice(0, maxLen - 1).join('')}…`;
 }

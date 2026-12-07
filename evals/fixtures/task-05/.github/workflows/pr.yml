@@ -1,0 +1,26 @@
+# Synthetic eval fixture (task-05).
+name: PR Check
+
+on:
+  pull_request_target:
+    types: [opened, synchronize]
+
+permissions: write-all
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    cache-mode: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Log PR title
+        run: |
+          echo "Checking PR: ${{ github.event.pull_request.title }}"
+      - name: Restore and save cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.npm
+          key: npm-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - run: npm ci && npm test

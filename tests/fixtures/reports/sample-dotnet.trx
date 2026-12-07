@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<TestRun id="11111111-1111-1111-1111-111111111111" name="sample-dotnet" xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
+  <Results>
+    <UnitTestResult executionId="a1" testId="00000001-0000-0000-0000-000000000001" testName="CalculatesSubtotal" duration="00:00:01.2500000" outcome="Passed"/>
+    <UnitTestResult executionId="a2" testId="00000002-0000-0000-0000-000000000002" testName="ValidatesToken" duration="00:00:00.5000000" outcome="Passed"/>
+    <UnitTestResult executionId="a3" testId="00000003-0000-0000-0000-000000000003" testName="GeneratesAnnualReport" duration="00:01:02.7500000" outcome="Failed"/>
+    <UnitTestResult executionId="a4" testId="00000004-0000-0000-0000-000000000004" testName="CallsLiveGateway" duration="00:00:00.0000000" outcome="NotExecuted"/>
+  </Results>
+  <TestDefinitions>
+    <UnitTest name="CalculatesSubtotal" id="00000001-0000-0000-0000-000000000001">
+      <TestMethod codeBase="Acme.Tests.dll" className="Acme.Billing.InvoiceTests, Acme.Tests" name="CalculatesSubtotal"/>
+    </UnitTest>
+    <UnitTest name="ValidatesToken" id="00000002-0000-0000-0000-000000000002">
+      <TestMethod codeBase="Acme.Tests.dll" className="Acme.Auth.TokenTests, Acme.Tests" name="ValidatesToken"/>
+    </UnitTest>
+    <UnitTest name="GeneratesAnnualReport" id="00000003-0000-0000-0000-000000000003">
+      <TestMethod codeBase="Acme.Tests.dll" className="Acme.Reporting.AnnualReportTests, Acme.Tests" name="GeneratesAnnualReport"/>
+    </UnitTest>
+    <UnitTest name="CallsLiveGateway" id="00000004-0000-0000-0000-000000000004">
+      <TestMethod codeBase="Acme.Tests.dll" className="Acme.Payments.GatewayTests, Acme.Tests" name="CallsLiveGateway"/>
+    </UnitTest>
+  </TestDefinitions>
+</TestRun>

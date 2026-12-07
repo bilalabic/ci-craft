@@ -1,0 +1,61 @@
+{
+  "numTotalTestSuites": 2,
+  "numPassedTestSuites": 1,
+  "numFailedTestSuites": 1,
+  "numTotalTests": 5,
+  "numPassedTests": 3,
+  "numFailedTests": 1,
+  "numPendingTests": 1,
+  "success": false,
+  "testResults": [
+    {
+      "name": "src/auth.test.ts",
+      "status": "passed",
+      "assertionResults": [
+        {
+          "ancestorTitles": ["auth", "tokens"],
+          "fullName": "auth tokens validates signature",
+          "title": "validates signature",
+          "status": "passed",
+          "duration": 120
+        },
+        {
+          "ancestorTitles": ["auth", "session"],
+          "fullName": "auth session refreshes token",
+          "title": "refreshes token",
+          "status": "passed",
+          "duration": 1450
+        },
+        {
+          "ancestorTitles": ["auth", "session"],
+          "fullName": "auth session recovers after timeout",
+          "title": "recovers after timeout",
+          "status": "passed",
+          "duration": 830,
+          "invocations": 2,
+          "retryReasons": ["transient timeout"]
+        }
+      ]
+    },
+    {
+      "name": "src/billing.test.ts",
+      "status": "failed",
+      "assertionResults": [
+        {
+          "ancestorTitles": ["billing"],
+          "fullName": "billing calculates VAT accurately",
+          "title": "calculates VAT accurately",
+          "status": "failed",
+          "duration": 2300
+        },
+        {
+          "ancestorTitles": ["billing"],
+          "fullName": "billing applies regional coupon",
+          "title": "applies regional coupon",
+          "status": "pending",
+          "duration": 0
+        }
+      ]
+    }
+  ]
+}
