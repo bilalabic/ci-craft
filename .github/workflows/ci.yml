@@ -59,7 +59,7 @@ jobs:
         run: node tests/validate-skill.mjs
 
       - name: Validate skill spec, budgets, links, SVGs, and schemas
-        if: !(matrix.os == 'ubuntu-24.04' && matrix.node == '24')
+        if: matrix.os != 'ubuntu-24.04' || matrix.node != '24'
         run: node tests/validate-skill.mjs --skip-gh
 
       - name: Self-dogfood offline workflow audit
