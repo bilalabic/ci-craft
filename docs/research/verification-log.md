@@ -1,5 +1,9 @@
 # Independent Verification & Audit Ledger — CI/CD Execution-Time Research Swarm
 
+> [!NOTE]
+> **ARCHIVAL SNAPSHOT (`2026-12-06`):** Point-in-time pre-implementation Phase 1 verification log preserved for provenance (byte/link totals reflect pre-redaction drafts; see [`docs/research/README.md`](./README.md)).  
+> For active skill guidance, scripts, and baseline data, use [`skills/ci-craft/SKILL.md`](../../skills/ci-craft/SKILL.md).
+
 **Verification Date:** 2026-12-06  
 **Auditor:** `@verifier`  
 **Audit Scope:** All 4 research scratch files under `<research-archive>/scratch/`  

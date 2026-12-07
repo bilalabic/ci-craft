@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="ci-craft-sample-junit" tests="9" failures="2" skipped="1" time="195.85">
+  <testsuite name="e2e" tests="2" failures="0" skipped="0" time="118.90">
+    <testcase classname="e2e.checkout" name="completes multi-currency cart &amp; tax checkout" file="tests/e2e/checkout.spec.ts" time="92.40"/>
+    <testcase classname="e2e.onboarding" name="creates workspace &lt;trial&gt; flow" file="tests/e2e/onboarding.spec.ts" time="26.50">
+      <flakyFailure message="locator timeout waiting for toast" type="TimeoutError">Timeout after 5000ms</flakyFailure>
+    </testcase>
+  </testsuite>
+  <testsuite name="integration" tests="4" failures="1" skipped="0" time="75.30">
+    <testcase classname="integration.db" name="runs schema migration rollback roundtrip" file="tests/integration/db-migration.test.ts" time="48.10"/>
+    <testcase classname="integration.search" name="reindexes 10k catalog documents" file="tests/integration/search-index.test.ts" time="16.40"/>
+    <testcase classname="integration.session" name="refreshes expiring token under load" file="tests/integration/session.test.ts" time="5.90">
+      <failure message="expected 200 got 401" type="AssertionError">Transient clock boundary</failure>
+    </testcase>
+    <testcase classname="integration.session" name="refreshes expiring token under load" file="tests/integration/session.test.ts" time="4.90"/>
+  </testsuite>
+  <testsuite name="unit" tests="3" failures="1" skipped="1" time="1.65">
+    <testcase classname="unit.pricing" name="applies volume discount tiers" file="tests/unit/pricing.test.ts" time="0.45"/>
+    <testcase classname="unit.tax" name="rounds half-to-even in EUR" file="tests/unit/tax-rounding.test.ts" time="1.20">
+      <failure message="expected 1337 to equal 1336" type="AssertionError">Deterministic rounding diff</failure>
+    </testcase>
+    <testcase classname="unit.legacy" name="exports v1 CSV format" file="tests/unit/legacy-export.test.ts" time="0.00">
+      <skipped message="deprecated exporter skipped on node 24"/>
+    </testcase>
+  </testsuite>
+</testsuites>

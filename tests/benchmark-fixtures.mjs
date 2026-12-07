@@ -489,7 +489,7 @@ jobs:
       - uses: actions/checkout@v7 # pin via pinact
         with:
           persist-credentials: false
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - name: Safe title inspection
         env:
           PR_TITLE: \${{ github.event.pull_request.title }}
@@ -516,6 +516,8 @@ jobs:
     services:
       postgres:
         image: postgres:18-alpine
+        env:
+          POSTGRES_PASSWORD: ci
         options: --tmpfs /var/lib/postgresql
     steps:
       - uses: actions/checkout@v7 # pin via pinact
@@ -706,7 +708,11 @@ function runFixture2Accelerate(opts) {
       opts.warmup,
       opts.runs,
     );
-    check('ab_speedup_improved', ab.stats.after.p50 < ab.stats.before.p50 && ab.stats.iqr_separated, `before p50=${ab.stats.before.p50}s, after p50=${ab.stats.after.p50}s, speedup=${ab.stats.speedup_ratio}x`);
+    check(
+      'ab_speedup_improved',
+      ab.stats.after.p50 < ab.stats.before.p50 && ab.stats.iqr_separated && ab.stats.verdict === 'IMPROVED',
+      `before p50=${ab.stats.before.p50}s, after p50=${ab.stats.after.p50}s, speedup=${ab.stats.speedup_ratio}x, verdict=${ab.stats.verdict}`,
+    );
     check('ab_at_least_50pct_reduction', ab.stats.after.p50 <= ab.stats.before.p50 * 0.5, `delta=${ab.stats.delta_pct}%`);
     check('ab_equal_assertions', beforeAssertions === afterAssertions && beforeAssertions === 48, `${beforeAssertions} assertions before === ${afterAssertions} assertions after (24 tests)`);
 
@@ -756,7 +762,9 @@ function runFixture2Accelerate(opts) {
 // Fixture 3 — Monorepo Retrofit (git change-detection + transitive deps + selective timing)
 // ---------------------------------------------------------------------------
 function computeAffectedPackages(repoDir, baseRef, reverseDeps, activeDirs) {
-  const diffOut = git(repoDir, ['diff', '--name-only', '--diff-filter=ACMR', `${baseRef}...HEAD`]);
+  // Include D (deleted) so deleting a file inside a surviving package still triggers tests;
+  // deleted entire packages are excluded by the fs.existsSync directory guard below.
+  const diffOut = git(repoDir, ['diff', '--name-only', '--diff-filter=ACMRD', `${baseRef}...HEAD`]);
   const changed = diffOut.split('\n').map((s) => s.trim()).filter(Boolean);
   if (changed.length === 0) return [];
 
@@ -813,6 +821,7 @@ function runFixture3Monorepo(opts) {
         '',
       ].join('\n'),
     );
+    writeText(path.join(dir, 'packages', 'shared', 'helper.mjs'), 'export const helperVersion = 1;\n');
     writeText(
       path.join(dir, 'packages', 'shared', 'test', 'shared.test.mjs'),
       [
@@ -1020,6 +1029,9 @@ function runFixture3Monorepo(opts) {
     runBranchCase('deleted-legacy-guard', () => {
       git(dir, ['rm', '-r', 'packages/legacy']);
     }, []);
+    runBranchCase('deleted-file-in-shared', () => {
+      git(dir, ['rm', 'packages/shared/helper.mjs']);
+    }, ['backend', 'frontend', 'shared']);
 
     // Interleaved local timing: full monorepo suite vs selective frontend-only & docs-only skip.
     const allTests = [
@@ -1039,8 +1051,16 @@ function runFixture3Monorepo(opts) {
       opts.warmup,
       opts.runs,
     );
-    check('selective_frontend_faster', frontendOnlyAB.stats.after.p50 < frontendOnlyAB.stats.before.p50, `full=${frontendOnlyAB.stats.before.p50}s vs frontend=${frontendOnlyAB.stats.after.p50}s`);
-    check('selective_docs_faster', docsOnlyAB.stats.after.p50 < docsOnlyAB.stats.before.p50, `full=${docsOnlyAB.stats.before.p50}s vs docs=${docsOnlyAB.stats.after.p50}s`);
+    check(
+      'selective_frontend_faster',
+      frontendOnlyAB.stats.after.p50 < frontendOnlyAB.stats.before.p50 && frontendOnlyAB.stats.verdict === 'IMPROVED',
+      `full=${frontendOnlyAB.stats.before.p50}s vs frontend=${frontendOnlyAB.stats.after.p50}s, verdict=${frontendOnlyAB.stats.verdict}`,
+    );
+    check(
+      'selective_docs_faster',
+      docsOnlyAB.stats.after.p50 < docsOnlyAB.stats.before.p50 && docsOnlyAB.stats.verdict === 'IMPROVED',
+      `full=${docsOnlyAB.stats.before.p50}s vs docs=${docsOnlyAB.stats.after.p50}s, verdict=${docsOnlyAB.stats.verdict}`,
+    );
 
     return {
       fixture: 'Fixture 3: monorepo-retrofit',
@@ -1174,6 +1194,7 @@ build_app:
       - .npm/
     policy: pull-push
   rules:
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
     - changes:
         paths:
           - src/**/*
@@ -1199,6 +1220,7 @@ test_unit:
       - .npm/
     policy: pull
   rules:
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
     - changes:
         paths:
           - src/**/*
@@ -1260,7 +1282,7 @@ function renderMarkdown(report) {
     '| :--- | :--- | :--- | :---: |',
     `| **1. Bootstrap** | \`Static-Lint\`, \`Measured-Local\` | \`C1/T0/P0\` → \`bootstrap\`; \`${f1.after_pass_rate}\` pass (p50 \`${f1.after_timing_sec.p50}s\`, IQR \`${f1.after_timing_sec.iqr}s\`); mutant killed: \`${f1.mutant_killed}\`; crit/high: \`${f1.after_crit_high_findings}\` | ${f1.passed ? 'PASS' : 'FAIL'} |`,
     `| **2. Accelerate & Stabilize** | \`Static-Lint\`, \`Measured-Local\` | p50 \`${f2.ab_bench.before.p50}s\` → \`${f2.ab_bench.after.p50}s\` (\`${f2.ab_bench.speedup_ratio}x\`, \`${f2.ab_bench.delta_pct}%\`, p=\`${f2.ab_bench.p_value}\`, \`${f2.ab_bench.verdict}\`); flake \`${f2.flake_stability.before_failures}/${f2.flake_stability.runs}\` fail → \`${f2.flake_stability.after_passes}/${f2.flake_stability.runs}\` pass; rules \`${f2.static_audit.before_unique_rules}\` → \`${f2.static_audit.after_crit_high_findings}\` crit/high | ${f2.passed ? 'PASS' : 'FAIL'} |`,
-    `| **3. Monorepo Retrofit** | \`Static-Lint\`, \`Measured-Local\` | \`6/6\` git change cases (\`${f3.change_detection_cases.filter((c) => c.ok).length}/6\`); frontend p50 \`${f3.frontend_selective_bench.before.p50}s\` → \`${f3.frontend_selective_bench.after.p50}s\` (\`${f3.frontend_selective_bench.delta_pct}%\`); docs p50 \`${f3.docs_skip_bench.after.p50}s\` (\`${f3.docs_skip_bench.delta_pct}%\`) | ${f3.passed ? 'PASS' : 'FAIL'} |`,
+    `| **3. Monorepo Retrofit** | \`Static-Lint\`, \`Measured-Local\` | \`${f3.change_detection_cases.filter((c) => c.ok).length}/${f3.change_detection_cases.length}\` git change cases; frontend p50 \`${f3.frontend_selective_bench.before.p50}s\` → \`${f3.frontend_selective_bench.after.p50}s\` (\`${f3.frontend_selective_bench.delta_pct}%\`, \`${f3.frontend_selective_bench.verdict}\`); docs p50 \`${f3.docs_skip_bench.after.p50}s\` (\`${f3.docs_skip_bench.delta_pct}%\`, \`${f3.docs_skip_bench.verdict}\`) | ${f3.passed ? 'PASS' : 'FAIL'} |`,
     `| **4A. Offline / Air-Gapped** | \`Static-Lint\` | \`audit-ci\` exit \`${f4a.audit_exit}\`; live \`profile-ci --repo\` exit \`${f4a.profile_live_exit}\` w/ structured JSON error (no stack trace) | ${f4a.passed ? 'PASS' : 'FAIL'} |`,
     `| **4B. GitLab CI** | \`Static-Lint\` | \`${f4b.before_gl_rules.length}/6\` \`GL-*\` defects detected → \`${f4b.after_gl_findings}\` after; valid YAML | ${f4b.passed ? 'PASS' : 'FAIL'} |`,
     '',
@@ -1296,9 +1318,12 @@ function main() {
     process.exit(0);
   }
 
-  const runs = Math.max(1, Number.parseInt(values.runs, 10) || 7);
-  const warmup = Math.max(0, Number.parseInt(values.warmup, 10) || 2);
-  const flakeRuns = Math.max(1, Number.parseInt(values['flake-runs'], 10) || 20);
+  const parsedRuns = Number.parseInt(values.runs, 10);
+  const parsedWarmup = Number.parseInt(values.warmup, 10);
+  const parsedFlakeRuns = Number.parseInt(values['flake-runs'], 10);
+  const runs = Math.max(1, Number.isFinite(parsedRuns) ? parsedRuns : 7);
+  const warmup = Math.max(0, Number.isFinite(parsedWarmup) ? parsedWarmup : 2);
+  const flakeRuns = Math.max(1, Number.isFinite(parsedFlakeRuns) ? parsedFlakeRuns : 20);
   const format = values.format === 'json' ? 'json' : 'md';
   const opts = { runs, warmup, flakeRuns, keep: values.keep };
 

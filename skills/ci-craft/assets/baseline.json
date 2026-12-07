@@ -1,0 +1,85 @@
+{
+  "schema_version": 1,
+  "last_verified": "2026-12-06",
+  "ttl_days": 90,
+  "runner_min_versions": { "node24": "2.327.1", "cache_v2": "2.320.1" },
+  "actions": {
+    "actions/checkout": { "major": 7, "latest": "v7.0.1", "runtime": "node24" },
+    "actions/cache": { "major": 6, "latest": "v6.1.0", "runtime": "node24" },
+    "actions/cache/restore": { "major": 6, "latest": "v6.1.0", "runtime": "node24" },
+    "actions/cache/save": { "major": 6, "latest": "v6.1.0", "runtime": "node24" },
+    "actions/upload-artifact": { "major": 7, "latest": "v7.0.2", "runtime": "node24" },
+    "actions/download-artifact": { "major": 8, "latest": "v8.0.2", "runtime": "node24" },
+    "actions/setup-node": { "major": 7, "latest": "v7.2.0", "runtime": "node24" },
+    "actions/setup-python": { "major": 7, "latest": "v7.1.0", "runtime": "node24" },
+    "actions/setup-go": { "major": 7, "latest": "v7.1.0", "runtime": "node24" },
+    "actions/setup-java": { "major": 6, "latest": "v6.3.0", "runtime": "node24" },
+    "actions/setup-dotnet": { "major": 6, "latest": "v6.1.0", "runtime": "node24" },
+    "pnpm/action-setup": { "major": 6, "latest": "v6.1.1", "runtime": "node24" },
+    "pnpm/setup": { "major": 3, "latest": "v3.2.0", "runtime": "binary" },
+    "astral-sh/setup-uv": { "major": 10, "latest": "v10.4.2", "runtime": "node24", "sha": "36300bab3f61b84e19f32b6bd26b7897f3c7e951", "floating_tags": false },
+    "docker/login-action": { "major": 4, "latest": "v4.8.0", "runtime": "node24" },
+    "docker/setup-buildx-action": { "major": 4, "latest": "v4.4.1", "runtime": "node24" },
+    "docker/setup-qemu-action": { "major": 4, "latest": "v4.4.0", "runtime": "node24" },
+    "docker/metadata-action": { "major": 6, "latest": "v6.2.0", "runtime": "node24" },
+    "docker/build-push-action": { "major": 7, "latest": "v7.4.0", "runtime": "node24" },
+    "docker/bake-action": { "major": 7, "latest": "v7.5.0", "runtime": "node24" },
+    "dorny/paths-filter": { "major": 4, "latest": "v4.0.3", "runtime": "node24" },
+    "ruby/setup-ruby": { "major": 1, "latest": "v1.348.0", "runtime": "node24", "floating_tags": true },
+    "taiki-e/install-action": { "major": 2, "latest": "v2.90.15", "runtime": "composite" },
+    "jdx/mise-action": { "major": 5, "latest": "v5.5.0", "runtime": "node24" },
+    "Swatinem/rust-cache": { "major": 2, "latest": "v2.9.3", "runtime": "node24", "license_note": "LGPL-3.0" },
+    "gradle/actions": { "major": 6, "latest": "v6.4.1", "runtime": "node24", "license_note": "split license; cache-provider: basic is MIT (v6.1.0+)" },
+    "step-security/workflow-telemetry-action": { "major": 2, "latest": "v2.0.0", "runtime": "node24" }
+  },
+  "gha_rates_usd_per_min": {
+    "effective_date": "2026-01-01",
+    "self_hosted_fee": 0,
+    "ubuntu_slim": 0.002,
+    "linux_x64_2": 0.006,
+    "linux_arm64_2": 0.005,
+    "windows_x64_2": 0.010,
+    "windows_arm64_2": 0.008,
+    "macos_standard": 0.062,
+    "macos_large": 0.077,
+    "macos_xlarge": 0.102,
+    "gpu_t4_linux_4": 0.052,
+    "gpu_t4_windows_4": 0.102,
+    "linux_x64_larger": { "4": 0.012, "8": 0.022, "16": 0.042, "32": 0.082, "64": 0.162, "96": 0.252 },
+    "linux_arm64_larger": { "4": 0.008, "8": 0.014, "16": 0.026, "32": 0.050, "64": 0.098 },
+    "windows_x64_larger": { "4": 0.022, "8": 0.042, "16": 0.082, "32": 0.162, "64": 0.322, "96": 0.552 },
+    "windows_arm64_larger": { "4": 0.014, "8": 0.026, "16": 0.050, "32": 0.098, "64": 0.194 },
+    "gpu_min_warning": true
+  },
+  "cache": {
+    "v1_retired": "2025-04-15",
+    "free_gb": 10,
+    "max_entry_gb": 10,
+    "default_retention_days": 7,
+    "max_retention_days_public": 90,
+    "max_retention_days_private": 365,
+    "overage_usd_per_gb_month": 0.07,
+    "low_trust_default_mode": "read"
+  },
+  "eols": {
+    "dotnet": { "eol": ["8", "9"], "eol_date": "2026-11-10", "active": ["10", "11"], "active_eol_date": "2028-11-14" },
+    "ruby": { "eol": ["3.2"], "eol_date": "2026-03-31", "active": ["3.3", "3.4", "4.0"] },
+    "nodejs": {
+      "eol": [{ "major": 20, "eol_date": "2026-04-30" }],
+      "approaching_eol": [{ "major": 22, "eol_date": "2027-04-30" }],
+      "active": [{ "major": 24, "eol_date": "2028-04-30", "status": "maintenance-lts" }, { "major": 26, "eol_date": "2029-04-30", "status": "active-lts" }]
+    },
+    "gradle_build_cache_node": { "eol_date": "2026-12-31", "image": "docker.io/gradle/build-cache-node" }
+  },
+  "advisories": [
+    { "id": "CVE-2025-30066", "published": "2025-03-14", "target": "tj-actions/changed-files", "affected": "<= v45.0.7", "fixed": "v47.0.6", "replacement": "native git diff or dorny/paths-filter@v4" },
+    { "id": "CVE-2025-36852", "published": "2025-06-10", "deprecation_date": "2026-05-21", "cvss": 9.4, "target": "nx-bucket-caches", "packages": ["@nx/s3-cache", "@nx/gcs-cache", "@nx/azure-cache", "@nx/shared-fs-cache", "@nx/powerpack-s3-cache", "@nx/powerpack-gcs-cache", "@nx/powerpack-azure-cache", "@nx/powerpack-shared-fs-cache"], "replacement": "OpenAPI HTTP remote cache" }
+  ],
+  "sunsets": {
+    "catchpoint": { "repo": "catchpoint/workflow-telemetry-action", "status": "deleted-404", "date": "pre-2026-12", "replacement": "step-security/workflow-telemetry-action@v2" },
+    "buildjet": { "status": "shutdown", "date": "2026-03-31", "replacement": "hosted/peer runners and actions/cache@v6" },
+    "cirrus": { "status": "sunset", "date": "2026-06", "replacement": "openai/tart (FSL-1.1-ALv2)" },
+    "earthly": { "repo": "earthly/earthly", "status": "cloud-shutdown-oss-inactive", "date": "2025-07-16", "replacement": "docker/bake-action@v7 or dagger" },
+    "gh-actions-cache": { "repo": "actions/gh-actions-cache", "status": "archived", "date": "pre-2026", "replacement": "native gh cache" }
+  }
+}

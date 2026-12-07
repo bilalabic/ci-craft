@@ -1,117 +1,74 @@
-# Tier 2 Stack Recipes (Compact Verified)
+# Tier 2 Stack Recipes
 
-Late-2026 recipes for JVM, .NET, and Ruby/Rails.
-Pin every major tag via `pinact run` (`--verify`).
+*JVM, .NET, and Ruby/Rails deltas. Pin major tags via `pinact run`.*
 
 ## 1. JVM (Gradle & Maven)
 
-- **`actions/setup-java@v6`:** **no `@v7` exists!** Use `cache: "maven"` for
-  Maven/sbt; pair w/ `setup-gradle@v6` for Gradle (avoids lock-file cache).
-- **`gradle/actions/setup-gradle@v6` split-license alert:**
-  - `MIT` core + **proprietary** default `gradle-actions-caching` (`enhanced`).
-  - `v6.1.0+` adds **Safe Harbor** + 100% **`MIT` `cache-provider: basic`**.
-  - Always flag on private repos before enabling `enhanced`.
-- **Gradle:** `--build-cache --configuration-cache --parallel`.
-  Tune `maxParallelForks` + `forkEvery`; cap `-Xmx` on **8 GB** runners.
-- **Retries:** `test-retry-gradle-plugin` (`Apache-2.0`: `maxRetries`,
-  `maxFailures`, `failOnPassedAfterRetry`).
-- **Build cache:** `gradle/build-cache-node` deprecated (Dec 2026; removed
-  Develocity `2027.1`) -> **Develocity Edge** or `buchgr/bazel-remote`.
-- **Maven Surefire:** `mvn -T 1C`, `forkCount` (`0.5C`-`1C`),
-  `reuseForks=true`. Watch `-T x forkCount`. Retry:
-  `-Dsurefire.rerunFailingTestsCount=2`.
+- **`setup-java@v6` (no `@v7`):** `cache: "maven"` for Maven/sbt; pair w/ `gradle/actions/setup-gradle@v6` for Gradle.
+- **`setup-gradle@v6` split license:** default `enhanced` is
+  proprietary; `v6.1.0+` adds Safe Harbor + **MIT `cache-provider: basic`**.
+  Flag before enabling `enhanced` on private repos.
+- **Gradle:** `--build-cache --configuration-cache --parallel`; cap `-Xmx` on 8 GB runners. Retry: `test-retry-gradle-plugin` (`Apache-2.0`).
+- **Cache node:** Docker Hub `gradle/build-cache-node` **EOL `2026-12-31`** -> Develocity Edge or `buchgr/bazel-remote` (`Apache-2.0`).
+- **Maven:** `mvn -T 1C`, `reuseForks=true` (watch `-T x forkCount`), `-Dsurefire.rerunFailingTestsCount=2`.
 
 ```yaml
-# pin via pinact
-jobs:
+jobs: # pin via pinact
   gradle:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v7
-        with: { persist-credentials: false }
-      - uses: actions/setup-java@v6 # no @v7
-        with: { distribution: temurin, java-version: "21" }
-      - uses: gradle/actions/setup-gradle@v6 # split license
-        with:
-          cache-provider: basic # 100% MIT
-          cache-read-only: "${{ github.ref != 'refs/heads/main' }}"
-      - run: ./gradlew test --build-cache --configuration-cache --parallel
+    - uses: actions/checkout@v7
+      with: { persist-credentials: false }
+    - uses: actions/setup-java@v6 # no @v7
+      with: { distribution: temurin, java-version: "21" }
+    - uses: gradle/actions/setup-gradle@v6 # split license
+      with: { cache-provider: basic, cache-read-only: "${{ github.ref != 'refs/heads/main' }}" } # MIT
+    - run: ./gradlew test --build-cache --configuration-cache --parallel
 ```
 
 ## 2. .NET (C# / F#)
 
-- **EOL:** **`.NET 8` & `9` EOL `2026-11-10`!**
-  Target **`.NET 10` LTS** or **`11` STS** (both EOL `2028-11-14`).
-- **`actions/setup-dotnet@v6`** (`v6.1.0`, Node 24): strict `global.json`
-  needs exact `sdk.version` when `rollForward` is set.
-- **NuGet:** `Directory.Packages.props` + `packages.lock.json`
-  (`RestorePackagesWithLockFile`). `cache: true` **errors without
-  `packages.lock.json`** (fallback: `cache-dependency-path: "**/*.csproj"`).
-- Split `dotnet restore --locked-mode` -> `build --no-restore -m` ->
-  `test --no-build`.
-- **Microsoft.Testing.Platform (MTP) vs. VSTest:**
-  - *MTP (`.NET 10+` `Exe`):* opt in via `global.json`
-    (`{"test":{"runner":"Microsoft.Testing.Platform"}}`) or `.NET 11+`
-    `DOTNET_TEST_RUNNER=Microsoft.Testing.Platform`.
-  - *All-or-nothing:* every test project must enable MTP
-    (MSTest `EnableMSTestRunner`, NUnit `5+` `EnableNUnitRunner`,
-    `xunit.v3` `UseMicrosoftTestingPlatformRunner`).
-  - Flags `--project`/`--solution`/`--test-modules` are mutually exclusive.
-    Use `--max-parallel-test-modules` + `--retry-failed-tests`.
-  - *VSTest:* `-m`, `-- RunConfiguration.MaxCpuCount=0`,
-    **`--blame-hang-timeout 5m`**.
+- **EOL:** `.NET 8/9` EOL `2026-11-10` -> target **`.NET 10` LTS / `11` STS** (`2028-11-14`).
+- **`setup-dotnet@v6`:** strict `global.json`; `cache: true` **errors without `packages.lock.json`** (fallback: `**/*.csproj`).
+- **MTP vs. VSTest:** opt into `.NET 10+` **MTP** via `global.json`
+  (`{"test":{"runner":"Microsoft.Testing.Platform"}}`) or `.NET 11+`
+  `DOTNET_TEST_RUNNER`. All-or-nothing per test project
+  (`EnableMSTestRunner`, NUnit 5 `EnableNUnitRunner`, `xunit.v3`
+  `UseMicrosoftTestingPlatformRunner`). `--project`/`--solution`/`--test-modules`
+  are mutually exclusive; VSTest uses `--blame-hang-timeout 5m`.
 
 ```yaml
-# pin via pinact
-jobs:
+jobs: # pin via pinact
   dotnet:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
-        with: { persist-credentials: false }
-      - uses: actions/setup-dotnet@v6 # v6.1.0
-        with:
-          dotnet-version: "10.0.x"
-          cache: true
-          cache-dependency-path: "**/packages.lock.json"
-      - run: dotnet restore --locked-mode
-      - run: dotnet build -c Release --no-restore -m
-      - run: dotnet test --solution App.sln -c Release --no-build --max-parallel-test-modules 4
+    - uses: actions/checkout@v7
+      with: { persist-credentials: false }
+    - uses: actions/setup-dotnet@v6
+      with: { dotnet-version: "10.0.x", cache: true, cache-dependency-path: "**/packages.lock.json" }
+    - run: dotnet restore --locked-mode
+    - run: dotnet build -c Release --no-restore -m
+    - run: dotnet test --solution App.sln -c Release --no-build --max-parallel-test-modules 4 # MTP only
 ```
 
 ## 3. Ruby / Rails
 
-- **Runtime:** **Ruby `3.3-4.0`** (**`3.2` EOL `2026-03-31`**).
-- **`ruby/setup-ruby@v1`:** rolling `@v1` (Node 24 + builds); set
-  **`bundler-cache: true`**.
-- **RSpec:** `--only-failures`, `--next-failure` (needs persisted
-  `example_status_persistence_file_path`), `--profile 10`, `--bisect`
-  (w/ `--order random`).
-- **Parallelism:**
-  - `grosser/parallel_tests` (`MIT`, `TEST_ENV_NUMBER`; `KnapsackPro/knapsack`
-    **archived**).
-  - Rails: `parallelize(workers: :number_of_processors, with: :processes)`
-    (`:threads` if thread-safe; check `threshold:`). Minitest: `MT_CPU`.
-  - **`Shopify/ci-queue`** (`MIT`): Redis (`allkeys-lru`) queue for `8+`
-    workers (verify tag & `rspec-queue` adapter live).
-- **Cold-CI trade-offs (measure first):**
-  - **Bootsnap:** checkout resets `mtime`s; test `DISABLE_BOOTSNAP=1` on
-    single-shot uncached jobs. Cache `tmp/cache/bootsnap` for multi-worker
-    boots (`bootsnap precompile --gemfile`).
-  - **YJIT:** benchmark `RUBY_YJIT_ENABLE=0` vs `1` on short spec runs.
+- **Ruby `3.3-4.0`** (`3.2` EOL `2026-03-31`); rolling `ruby/setup-ruby@v1` (`bundler-cache: true`).
+- **RSpec:** `--only-failures` (persisted status file), `--profile 10`, `--bisect` + `--order random`.
+- **Parallel:** `grosser/parallel_tests` (`MIT`, `TEST_ENV_NUMBER`; `KnapsackPro/knapsack` **README-archived/deprecated**). Rails `parallelize(workers: :number_of_processors, with: :processes)`. **`Shopify/ci-queue`** (`MIT`, Redis `allkeys-lru`) for `8+` workers.
+- **Cold CI:** test `DISABLE_BOOTSNAP=1` on single-shot uncached jobs (checkout resets `mtime`s) vs cache `tmp/cache/bootsnap`. Benchmark `RUBY_YJIT_ENABLE=0` vs `1`.
 
 ```yaml
-# pin via pinact
-jobs:
+jobs: # pin via pinact
   ruby:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
-        with: { persist-credentials: false }
-      - uses: ruby/setup-ruby@v1 # rolling @v1
-        with: { ruby-version: "3.4", bundler-cache: true }
-      - run: bundle exec rspec --profile 10 --order random
+    - uses: actions/checkout@v7
+      with: { persist-credentials: false }
+    - uses: ruby/setup-ruby@v1 # rolling @v1
+      with: { ruby-version: "3.4", bundler-cache: true }
+    - run: bundle exec rspec --profile 10 --order random
 ```

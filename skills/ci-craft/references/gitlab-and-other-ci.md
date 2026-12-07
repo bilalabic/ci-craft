@@ -1,37 +1,32 @@
 # GitLab CI/CD & Cross-CI Contract
 
-*Load when `.gitlab-ci.yml` or non-GHA CI exists. Verified `2026-12-06`.*
+*Load for `.gitlab-ci.yml` or non-GHA CI (`2026-12-06`).*
 
-## 1. GitLab CI/CD Late-2026 Primitives
+## 1. GitLab CI/CD Primitives
 
-**Per-second billing:** `(job_duration_seconds / 60) * cost_factor` — **no GHA whole-minute rounding tax**. Only fixed overhead `O_job` penalizes splits (use `--billing-model per-second` in `calc-breakeven.mjs`).
+**Per-second billing:** `(d/60)*cost_factor` — **no rounding tax** (`--billing-model per-second`).
 
-|Lever|Primitive|Late-2026 Caveats|
+|Lever|Primitive|Caveats|
 |-|-|-|
-|DAG|`needs:` + `artifacts: false` + `$[[ matrix.ID ]]`|Breaks stage barriers; 1:1 matrix mapping|
-|Sharding|`parallel: N` (`CI_NODE_INDEX`/`TOTAL`), `parallel:matrix:`|1-indexed (Playwright, Vitest, `pytest-split`)|
-|MR dedup|`workflow:rules:` (`$CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS`)|Set `when: never` to stop duplicate MR+branch runs|
-|Auto-cancel|`interruptible: true` + `workflow:auto_cancel:on_new_commit:`|`interruptible\|conservative\|none`; `false` on deploy|
-|Merge queue|Merge Trains (Premium/Ultimate)|Speculative MR stacking (`merge_group` peer)|
-|Path filter|`rules:changes:paths:` + `compare_to: 'refs/heads/main'`|True on new branches/tags/schedules without `compare_to:`|
-|Cache key|`cache:key:files:` + `fallback_keys:` (max 5)|Up to **10 files** (GitLab 19.5); no vars in `files:`; `unprotect: false`|
-|Cache policy|`cache:policy: pull \| push \| pull-push`|Use `pull` on parallel test jobs; `pull-push` on build|
-|Fastzip/clone|`FF_USE_FASTZIP: "true"`, `zipzstd`, `GIT_DEPTH: "1"`|`CACHE_COMPRESSION_LEVEL: "fastest"` + `ARTIFACT_COMPRESSION_LEVEL: "fast"`|
-|Artifacts|`artifacts:expire_in:` + `reports:junit:`|Override 30d default; JUnit feeds MR summaries|
-|Reuse|`include:component:` (CI/CD Catalog) + `!reference`|Typed `inputs:`; replaces `include:template`|
-|Docker cache|`docker:dind` + `docker-container` + `type=registry,mode=max`|BuildKit `#1512`: omits `--mount=type=cache`|
+|DAG|`needs:` + `$[[ matrix.ID ]]`|`artifacts: false` trims transfer|
+|Shard|`parallel: N`|1-indexed `CI_NODE_INDEX`/`TOTAL`|
+|Dedup|`workflow:rules:`|`$CI_OPEN_MERGE_REQUESTS` -> `never`|
+|Cancel|`interruptible:` + `auto_cancel:`|`false` on deploy|
+|Queue|Merge Trains|Premium/Ultimate (`merge_group` peer)|
+|Paths|`rules:changes:compare_to:`|Prepend default-branch `if:` rule|
+|Cache|`key:files:` + `prefix:`|**10 files** (19.5; flag `increase_ci_cache_key_files_limit`); **`fallback_keys` exact-match only** (no prefix/wildcards; cannot read `-protected` from unprotected branches)|
+|Policy|`cache:policy:`|`pull` test; `pull-push` build|
+|Zip|`FF_USE_FASTZIP`, `zipzstd`|`GIT_DEPTH: "1"`; `fastest`|
+|Artifacts|`expire_in:` + `reports:junit:`|Override 30d default|
+|Reuse|`include:component:`|Replaces `template`; `!reference`|
+|Docker|`dind` + `type=registry,mode=max`|BuildKit `#1512`|
 
-`glab` telemetry (exposes `duration` & `queued_duration` in sec) and validation:
+- **Live `glab`:** `node <dir>/scripts/profile-ci.mjs --platform gitlab --repo <group/project>` (`Measured-CI-Live`). Piped `--input -` defaults to `Replayed-Trace-Fixture` (override via `--provenance`).
+- **Lint:** `glab ci lint --dry-run --include-jobs` | `glab ci config compile`.
 
-```sh
-glab ci list -F json
-glab ci get -F json --with-job-details
-glab api "projects/:fullpath/pipelines/<PIPELINE_ID>/jobs"
-glab ci lint --dry-run --include-jobs
-glab ci config compile
-```
+## 2. Hardened `.gitlab-ci.yml` Delta
 
-## 2. Hardened `.gitlab-ci.yml` Example
+*Corepack removed in Node 25+/26 LTS — `corepack enable` is `node:24-slim` only.*
 
 ```yaml
 workflow:
@@ -41,82 +36,54 @@ workflow:
     - if: '$CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS'
       when: never
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
-
 default:
   image: node:24-slim
   interruptible: true
   timeout: 20m
-
-variables:
-  FF_USE_FASTZIP: "true"
-  CACHE_COMPRESSION_FORMAT: "zipzstd"
-  CACHE_COMPRESSION_LEVEL: "fastest"
-  ARTIFACT_COMPRESSION_LEVEL: "fast"
-  GIT_DEPTH: "1"
-
-stages: [prepare, verify, deploy]
-
+variables: { FF_USE_FASTZIP: "true", CACHE_COMPRESSION_FORMAT: "zipzstd", GIT_DEPTH: "1" }
 .deps:
-  before_script:
-    - corepack enable
-    - pnpm config set store-dir .pnpm-store
+  before_script: [corepack enable, pnpm config set store-dir .pnpm-store]
   cache:
-    key: { files: [pnpm-lock.yaml, package.json] }
+    key: { prefix: "pnpm", files: [pnpm-lock.yaml, package.json] } # no prefix fallback_keys
     paths: [.pnpm-store]
-    fallback_keys: [pnpm-store-]
     unprotect: false
-
 prepare:
-  stage: prepare
   extends: .deps
   cache: { policy: pull-push }
   script: [pnpm install --frozen-lockfile, pnpm build]
   artifacts: { paths: [dist/], expire_in: 1 day }
-
 lint:
-  stage: verify
   needs: []
   extends: .deps
   cache: { policy: pull }
   rules:
-    - changes: { paths: ["src/**", "package.json", "pnpm-lock.yaml"], compare_to: "refs/heads/main" }
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH' # compare_to yields 0 diff on trunk
+    - changes: { paths: ["src/**", "package.json", "pnpm-lock.yaml"], compare_to: "refs/heads/main" } # adjust if != main
   script: [pnpm install --frozen-lockfile --prefer-offline, pnpm lint]
-
 test:
-  stage: verify
   needs: [{ job: prepare, artifacts: true }]
   parallel: 4
   extends: .deps
   cache: { policy: pull }
   script:
     - pnpm install --frozen-lockfile --prefer-offline
-    - pnpm test -- --shard="${CI_NODE_INDEX}/${CI_NODE_TOTAL}" --reporter=junit --outputFile="junit-${CI_NODE_INDEX}.xml"
+    - pnpm test -- --shard="${CI_NODE_INDEX}/${CI_NODE_TOTAL}" --reporter=junit --outputFile="junit-${CI_NODE_INDEX}.xml" # Vitest
   artifacts: { when: always, expire_in: 3 days, reports: { junit: "junit-*.xml" } }
-
-deploy:
-  stage: deploy
-  interruptible: false
-  needs: [{ job: prepare, artifacts: true }, { job: test, artifacts: false }]
-  rules: [{ if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH' }]
-  script: [./scripts/deploy.sh]
 ```
 
-## 3. Portable 8-Primitive Cross-CI Contract
+## 3. Cross-CI Primitives
 
-|Primitive|GHA|GitLab CI|Buildkite|CircleCI|Azure Pipelines|Jenkins|
-|-|-|-|-|-|-|-|
-|Trigger/Concurrency|`concurrency:`|`auto_cancel`+`interruptible`|`cancel_intermediate_builds`|Auto-cancel redundant|`batch:`/PR cancel|`disableConcurrentBuilds`|
-|Merge Gate|`merge_group`|Merge Trains|Merge Queue|GH MQ API|PR auto-complete|External queue|
-|DAG `needs`|`needs:`|`needs:`+`$[[ matrix.* ]]`|`depends_on:`|`requires:`|`dependsOn:`|`parallel {}`|
-|Matrix/Shard|`strategy.matrix`|`parallel: N`/`matrix`|`parallelism:`+`bktest`|`parallelism:`+`split`|`matrix`/`parallel:`|`parallel`|
-|Dep Cache|`cache@v6`|`key:files`+`policy: pull`|Agent/S3 plugin|`restore/save_cache`|`Cache@2`|Agent/Stash|
-|Change Detect|`paths:`/`git diff`|`rules:changes:compare_to`|Dynamic `upload`|`path-filtering` orb|`trigger.paths`|`changeset`|
-|Artifacts|`upload-artifact@v7`|`expire_in`+`junit`|`artifact upload`|`store_artifacts`|`PublishBuildArtifacts`|`archiveArtifacts`|
-|Billing/Tel.|`ceil(s/60)` min|`(s/60)*factor` sec|Self-hosted/job|Per-sec (chk min)|Concurrency/min|Self-hosted|
+|Platform|Billing|Shard|Change Detect|Gate|
+|-|-|-|-|-|
+|GHA|`ceil(s/60)`|`matrix`|`paths:`/`git diff`|`merge_group`|
+|GitLab|`(s/60)*f`|`parallel: N`|`rules:changes`|Merge Trains|
+|Buildkite|Self-hosted|`bktest`|Dynamic `upload`|Merge Queue|
+|CircleCI|Per-sec|`split`|`path-filtering`|GH MQ API|
+|Azure/Jenkins|Conc./self|`matrix`|`trigger.paths`|Auto-complete|
 
-### Normalized Trace Schema (`schema_version: 1`)
+## 4. Normalized Trace (`schema_version: 1`)
 
-Feed to `node scripts/profile-ci.mjs --platform normalized --input trace.json`:
+`node <dir>/scripts/profile-ci.mjs --platform normalized --input trace.json`:
 
 ```json
 {

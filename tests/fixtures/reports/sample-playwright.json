@@ -1,0 +1,160 @@
+{
+  "config": {
+    "version": "1.56.0",
+    "workers": 2
+  },
+  "suites": [
+    {
+      "title": "checkout.spec.ts",
+      "file": "e2e/checkout.spec.ts",
+      "specs": [
+        {
+          "title": "completes subscription upgrade with 3DS challenge",
+          "file": "e2e/checkout.spec.ts",
+          "ok": true,
+          "tests": [
+            {
+              "projectName": "chromium",
+              "status": "expected",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "status": "passed",
+                  "duration": 74000,
+                  "retry": 0
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "title": "applies promo code without layout shift",
+          "file": "e2e/checkout.spec.ts",
+          "ok": true,
+          "tests": [
+            {
+              "projectName": "chromium",
+              "status": "flaky",
+              "results": [
+                {
+                  "workerIndex": 1,
+                  "status": "failed",
+                  "duration": 18500,
+                  "retry": 0
+                },
+                {
+                  "workerIndex": 1,
+                  "status": "passed",
+                  "duration": 14200,
+                  "retry": 1
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "suites": []
+    },
+    {
+      "title": "dashboard.spec.ts",
+      "file": "e2e/dashboard.spec.ts",
+      "specs": [],
+      "suites": [
+        {
+          "title": "analytics widgets",
+          "file": "e2e/dashboard.spec.ts",
+          "specs": [
+            {
+              "title": "exports 90-day CSV report",
+              "file": "e2e/dashboard.spec.ts",
+              "ok": true,
+              "tests": [
+                {
+                  "projectName": "chromium",
+                  "status": "expected",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "status": "passed",
+                      "duration": 31000,
+                      "retry": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "title": "handles expired session redirect",
+              "file": "e2e/dashboard.spec.ts",
+              "ok": false,
+              "tests": [
+                {
+                  "projectName": "chromium",
+                  "status": "unexpected",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "status": "failed",
+                      "duration": 9800,
+                      "retry": 0
+                    },
+                    {
+                      "workerIndex": 1,
+                      "status": "failed",
+                      "duration": 9400,
+                      "retry": 1
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "title": "legacy IE banner hidden",
+              "file": "e2e/dashboard.spec.ts",
+              "ok": true,
+              "tests": [
+                {
+                  "projectName": "chromium",
+                  "status": "skipped",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "status": "skipped",
+                      "duration": 0,
+                      "retry": 0
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "health.spec.ts",
+      "file": "e2e/health.spec.ts",
+      "specs": [
+        {
+          "title": "renders status indicator",
+          "file": "e2e/health.spec.ts",
+          "ok": true,
+          "tests": [
+            {
+              "projectName": "chromium",
+              "status": "expected",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "status": "passed",
+                  "duration": 4100,
+                  "retry": 0
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

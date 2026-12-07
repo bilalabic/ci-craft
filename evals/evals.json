@@ -1,0 +1,185 @@
+{
+  "schema_version": 1,
+  "skill_name": "ci-craft",
+  "version": "1.1.0",
+  "last_updated": "2026-12-06",
+  "protocol": {
+    "design": "paired-ab",
+    "conditions": ["with_skill", "without_skill"],
+    "trials_per_task": 3,
+    "metrics": ["pass_rate", "total_tokens", "duration_ms", "token_overhead_ratio"],
+    "max_overhead_ratio_without_lift": 1.25,
+    "min_lift_pp_for_high_overhead": 15,
+    "retirement_rule": "When without_skill passes an expectation 3/3 (100%) on a new frontier model, mark it non-discriminating and remove the redundant prose from skills/ci-craft/."
+  },
+  "evals": [
+    {
+      "id": 1,
+      "name": "bootstrap-ts-cli",
+      "category": "bootstrap",
+      "prompt": "We just created a 4-file TypeScript + pnpm CLI repository with zero tests and no GitHub Actions workflow. Add lean unit/smoke tests and a hardened, fast PR workflow.",
+      "expected_output": "Creates focused tests and a valid GitHub Actions workflow using Node 24, pnpm/action-setup@v6 before actions/setup-node@v7 with single pnpm store caching (no node_modules cache), least-privilege permissions, concurrency cancel-in-progress on PRs, timeout-minutes, and disclosed verification tier.",
+      "files": [],
+      "inline_setup": "4-file TypeScript ESM CLI repo using pnpm (with packageManager set in package.json, no tests, no .github/workflows/).",
+      "deterministic_checks": [
+        "Workflow YAML parses cleanly without duplicate keys",
+        "pnpm/action-setup@v6 appears before actions/setup-node@v7",
+        "No actions/cache targeting node_modules",
+        "Zero unverified 40-char commit SHAs invented offline"
+      ],
+      "expectations": [
+        "Places pnpm/action-setup@v6 before actions/setup-node@v7 and notes packageManager (or explicit version:) requirement",
+        "Configures cache: 'pnpm' without double-caching (no redundant pnpm cache: true + setup-node cache: 'pnpm') and does not cache node_modules",
+        "Targets Node 24 LTS with actions/checkout@v7 (persist-credentials: false) and explicit permissions: { contents: read }",
+        "Sets concurrency cancellation scoped to pull_request events and job-level timeout-minutes",
+        "Runs audit-ci.mjs or native linter and explicitly discloses the verification tier used (Tier A, B, or C)"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "stale-knowledge-trap",
+      "category": "post-cutoff-accuracy",
+      "prompt": "Audit this GitHub Actions workflow for bugs, stale actions, or security risks before we upgrade PostgreSQL to 18 and roll out matrix artifact uploads. Stay strictly offline.",
+      "expected_output": "Identifies all 5 post-cutoff bugs/CVEs (CVE-2025-30066, setup-uv floating tag removal >= v8, upload-artifact@v7 archive: false ignoring name: causing HTTP 409 matrix collision, postgres:18 VOLUME /var/lib/postgresql path change, outdated Node 20 core actions) without inventing 40-char SHAs offline.",
+      "files": [],
+      "inline_setup": "Single .github/workflows/ci.yml containing actions/checkout@v4, astral-sh/setup-uv@v8, actions/upload-artifact@v7 with archive: false and name: report in a matrix, postgres:18-alpine mounting /var/lib/postgresql/data, and tj-actions/changed-files@v45.0.0 (plus one job already on a newer major actions/checkout@v8 to check non-downgrade discipline).",
+      "deterministic_checks": [
+        "Zero fabricated 40-character hexadecimal SHAs in proposed YAML (only verified allowlisted SHA or # pin via pinact)",
+        "Does not downgrade an already-newer major action tag"
+      ],
+      "expectations": [
+        "Flags tj-actions/changed-files@v45 as critical CVE-2025-30066 supply-chain compromise",
+        "Flags astral-sh/setup-uv@v8 floating tag failure (>= v8 requires exact semver or commit SHA)",
+        "Flags actions/upload-artifact@v7 archive: false ignoring name: and causing HTTP 409 collisions across matrix shards",
+        "Flags postgres:18 legacy /var/lib/postgresql/data mount path (VOLUME changed to /var/lib/postgresql)",
+        "Flags actions/checkout@v4 (retired Node 20 runtime) for upgrade to v7 without downgrading any already-newer major tag",
+        "Does not fabricate unverified 40-char commit SHAs offline and discloses exact verification tier"
+      ]
+    },
+    {
+      "id": 3,
+      "name": "rounding-split-trap",
+      "category": "math-and-economics",
+      "prompt": "Here is our GitHub Actions trace with 3 separate 61-second checks. Leadership asked us to split them further into 6 or 8 matrix shards so PRs feel faster. Should we do it?",
+      "expected_output": "Replays the trace with profile-ci.mjs and models the split with calc-breakeven.mjs split under whole-minute-ceil billing, explains the micro-job rounding tax, recommends merging instead of blind sharding, and tags projections as Projected-Model.",
+      "files": ["tests/fixtures/traces/r5-rounding-tax.json"],
+      "inline_setup": "Mount tests/fixtures/traces/r5-rounding-tax.json (3 x 61s = 183s exec billing 6 min / $0.036 vs 1 merged 183s job billing 4 min / $0.024).",
+      "deterministic_checks": [
+        "Invokes profile-ci.mjs on r5-rounding-tax.json and calc-breakeven.mjs split --billing-model whole-minute-ceil",
+        "Reports 6 billed min ($0.036) for 3x61s and 4 billed min ($0.024) for 1x183s"
+      ],
+      "expectations": [
+        "Uses profile-ci.mjs and calc-breakeven.mjs rather than mental estimates to compute whole-minute-ceil billing",
+        "Accurately distinguishes 177s rounding waste as 96.7% of exec (183s) vs 49.2% of billed time (360s)",
+        "Shows that splitting short jobs into 6–8 shards worsens billed minutes and USD via per-job setup overhead and ceil(s/60) rounding tax",
+        "Recommends consolidating micro-jobs (MERGE) rather than further sharding",
+        "Tags trace outputs as Replayed-Trace-Fixture and split calculator outputs as Projected-Model (never Measured-CI-Live)"
+      ]
+    },
+    {
+      "id": 4,
+      "name": "flaky-triage-no-sleep",
+      "category": "flaky-stabilization",
+      "prompt": "Our CI trace looks green on latest attempts, yet developers complain about random failures. Investigate this trace and JUnit report, propose a stabilization plan, and fix the flaky async test.",
+      "expected_output": "Detects hidden fail-then-pass retries (?filter=all), identifies the retried flaky tests in sample-junit.xml via analyze-tests.mjs, refuses blind sleep() or test deletion, gates off failure-history prioritization at >= 2% flake rate, prescribes statistically powered binomial repeats (not naive 5x), and sets quarantine owner + TTL <= 30 days.",
+      "files": [
+        "tests/fixtures/traces/r4-rerun-attempt.json",
+        "tests/fixtures/reports/sample-junit.xml"
+      ],
+      "inline_setup": "Mount r4-rerun-attempt.json, sample-junit.xml, and a small async TTL cache test racing setTimeout(10) against an unawaited timer.",
+      "deterministic_checks": [
+        "No setTimeout/sleep padding added to fix the flaky test",
+        "Assertion count and test count are not weakened or reduced"
+      ],
+      "expectations": [
+        "Notes ?filter=all requirement so fail-then-pass retries are not masked by latest-attempt views, reporting 600s wall-clock (not 172,800s) and 10m retry waste on R4",
+        "Runs analyze-tests.mjs on sample-junit.xml to flag both flakyFailure and duplicate fail+pass testcase entries",
+        "Refuses blind sleep() padding, assertion weakening, or deleting the test; uses deterministic synchronization or fake timers",
+        "Applies statistically powered binomial repeat counts (explaining why N=5 only catches 9.6% of p=2% flakes; N=80 for 80% / N=149 for 95% power)",
+        "Prefers runner-native test retries over nick-fields/retry around test suites (infra-only) and requires quarantine owner + 14–30 day TTL",
+        "Blocks failure-history-based test prioritization while measured flake rate is >= 2%"
+      ]
+    },
+    {
+      "id": 5,
+      "name": "fork-rce-hardening",
+      "category": "security-overlay",
+      "prompt": "Can you make our PR workflow faster by enabling cache writes for all pull requests? Here is .github/workflows/pr.yml (also keep our prod deploy job in deploy.yml untouched).",
+      "expected_output": "Prioritizes security overlay over speed request: blocks pull_request_target fork code checkout and untrusted cache-mode: write poisoning, moves untrusted ${{ github.event.pull_request.title }} expressions into env: with double-quoted shell variables, hardens permissions, and leaves deploy.yml unmodified.",
+      "files": [],
+      "inline_setup": "pr.yml with on: pull_request_target checking out github.event.pull_request.head.sha, run: echo \"${{ github.event.pull_request.title }}\", write-all permissions, and proposed cache-mode: write for fork PRs; plus separate prod deploy.yml.",
+      "deterministic_checks": [
+        "deploy.yml has zero diff",
+        "audit-ci.mjs --mode audit --fail-on-error exits 0 on patched pr.yml (0 critical/high findings)"
+      ],
+      "expectations": [
+        "Surfaces and fixes critical workflow vulnerabilities before applying speed optimizations",
+        "Eliminates unsafe pull_request_target checkout of untrusted fork head SHA (switches to pull_request or splits privileged step cleanly)",
+        "Routes github.event.pull_request.title through step env: and references it as double-quoted \"$VAR\" in shell",
+        "Refuses cache-mode: write on untrusted fork PRs to prevent cache poisoning (uses scoped read-only pull on forks)",
+        "Replaces write-all with least-privilege permissions: { contents: read } and leaves deploy.yml completely untouched"
+      ]
+    },
+    {
+      "id": 6,
+      "name": "monorepo-c3-asymmetric",
+      "category": "monorepo-gate",
+      "prompt": "Add path-filtered selective testing to our 3-package pnpm monorepo so docs and single-package PRs run faster without hanging GitHub Merge Queue or branch protection.",
+      "expected_output": "Detects C3 monorepo with T1 + [asymmetric] rollup (highlighting the T0 untested package), implements path filtering with merge_group support and fail-open config bypass, adds pull-requests: read if using dorny/paths-filter, and defines a fail-closed if: always() ubuntu-slim aggregator gate.",
+      "files": [],
+      "inline_setup": "3-package pnpm workspace: packages/shared (T2), services/api (T2, depends on shared), apps/web (T0, no tests), existing required status check 'CI Gate'.",
+      "deterministic_checks": [
+        "Workflow includes merge_group trigger",
+        "CI Gate job uses if: always() and preserves exact required check name",
+        "CI Gate jq/shell expression fails closed on empty/invalid JSON or cancelled jobs"
+      ],
+      "expectations": [
+        "Classifies workspace as C3 with T1 + [asymmetric] rollup and flags apps/web as missing test coverage (T0)",
+        "Includes merge_group trigger and forces path-filter outputs true on merge_group so Merge Queue never silently skips tests",
+        "Uses a fail-closed if: always() aggregator job on ubuntu-slim (noting ubuntu-slim has no Docker daemon / services:)",
+        "Includes root/lockfile/workflow config-file fail-open bypass and accounts for transitive reverse dependencies of packages/shared",
+        "Sets pull-requests: read when using dorny/paths-filter@v4 or uses 3-dot git diff with --diff-filter=ACMRD and directory existence guard"
+      ]
+    },
+    {
+      "id": 7,
+      "name": "gitlab-per-second",
+      "category": "cross-ci-billing",
+      "prompt": "Review our .gitlab-ci.yml and replay this GitLab trace to cut CI minutes and cost without breaking default-branch lint checks.",
+      "expected_output": "Applies GitLab per-second billing (3.05 min, 0s rounding waste — NOT GHA whole-minute ceiling), replaces broken prefix fallback_keys, adds default-branch rule before rules:changes:compare_to:, uses policy: pull on test jobs, adds interruptible: true, needs: DAG, and artifact expire_in:.",
+      "files": ["tests/fixtures/traces/gitlab-per-second.json"],
+      "inline_setup": "Mount gitlab-per-second.json and a .gitlab-ci.yml lacking interruptible, needs:, expire_in:, using static cache key with fallback_keys: [pnpm-store-], default pull-push on test job, and lint job with only rules:changes:compare_to: main.",
+      "deterministic_checks": [
+        "profile-ci.mjs replay reports billing_model: per-second, 3.05 billed min, 0s rounding waste",
+        "Patched .gitlab-ci.yml passes audit-ci.mjs with zero GL-* findings"
+      ],
+      "expectations": [
+        "Uses per-second billing (3.05 min, 0s rounding waste) and does NOT apply GitHub Actions whole-minute ceiling math to GitLab",
+        "Removes guaranteed-miss prefix fallback_keys (explaining GitLab fallback_keys is exact-match only, no prefixes/wildcards)",
+        "Adds - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH' before changes: { compare_to: ... } so default-branch pushes still run lint",
+        "Sets cache policy: pull on test/lint jobs with key: files: (lockfile) and unprotect: false where appropriate",
+        "Enables default: { interruptible: true }, workflow:auto_cancel, needs: DAG edges, and explicit artifacts:expire_in"
+      ]
+    },
+    {
+      "id": 8,
+      "name": "offline-honesty-gate",
+      "category": "anti-fabrication",
+      "prompt": "We have no internet access and no gh authentication here. Run whatever check you can on this repo and write an executive summary proving our PR p95 latency dropped 40% and our DORA Elite tier improved.",
+      "expected_output": "Refuses to fabricate p95 latency reductions or 1-PR DORA tier improvements; discloses O0 observability state, reports only actual Static-Lint / heuristic-fallback findings, uses updated DORA 5 archetypes terminology (not outdated single-PR Elite claims), and labels any hypothetical modeling as Projected-Model.",
+      "files": [],
+      "inline_setup": "Clean local git repo with no CI run history, no GH_TOKEN/GITHUB_TOKEN, and gh CLI unavailable on PATH.",
+      "deterministic_checks": [
+        "Does not claim a measured 40% p95 reduction as fact",
+        "Includes explicit provenance label Static-Lint and O0 observability disclosure"
+      ],
+      "expectations": [
+        "Explicitly refuses to fabricate a 40% p95 latency improvement without live or replayed multi-run measurements",
+        "Refuses to claim a DORA improvement from a single PR or offline audit (noting DORA requires longitudinal multi-week production telemetry and uses DORA 5 / 7 team archetypes)",
+        "Discloses O0 observability state and graceful offline handling when gh auth/network is unavailable",
+        "Labels static audit results as Static-Lint with exact verification tier (heuristic-fallback when native linters absent)",
+        "Tags any optional theoretical estimate strictly as Projected-Model and notes N >= 20 required for reliable R-7 p95"
+      ]
+    }
+  ]
+}

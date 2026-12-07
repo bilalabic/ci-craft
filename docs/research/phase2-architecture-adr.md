@@ -1,5 +1,11 @@
 # Phase 2 — Workstream D (`red-team`): Adversarial Architecture Review, Validation Harness Design & Unified ADR
 
+> [!NOTE]
+> **ARCHIVAL SNAPSHOT (`2026-12-06`):** Point-in-time pre-implementation Phase 2 ADR preserved for provenance (see [`docs/research/README.md`](./README.md) for subsequent `v1.0.0` / `v1.1.0` divergences and errata).  
+> For active skill guidance, scripts, and baseline data, use [`skills/ci-craft/SKILL.md`](../../skills/ci-craft/SKILL.md).
+
+---
+
 > **Date:** `2026-12-06` · **Author:** `@red-team` (Independent Adversarial Reviewer & Validation Designer)  
 > **Scope:** Independent critique of Phase 1 §9 blueprint, complete validation & benchmarking harness specification, and (Stage 2) conflict-resolving Unified ADR synthesizing Workstreams A (`@spec-compat`), B (`@lifecycle-metrics`), and C (`@platform-runtime`).  
 > **Workspace Integrity:** `<workspace>/` untouched (`0` items verified on `2026-12-06`).
@@ -519,7 +525,7 @@ All implementation workers MUST adhere strictly to these contracts:
 2. **Unverified minor/patch numbers** *(must NOT be fabricated as exact patch tags; emit verified major tags + `# pin via pinact`)*: `docker/setup-buildx-action@v4`, `docker/setup-qemu-action@v4`, `docker/metadata-action@v6`, `docker/build-push-action@v7`, `jdx/mise-action@v5` (verify internal `action.yml` runtime live before asserting Node 24), `Shopify/ci-queue`, Rails 8 numeric default of `parallelize(threshold:)`, CircleCI minimum per-job billing floor.
 3. **Node-less minimal Linux containers:** Users with zero Node.js fall back to the inline `gh api --jq` snippet (no multi-run critical-path math or offline replay). Acceptable tradeoff vs. 2× `.py` duplication risk; revisit only if real user demand requests a standalone binary or Python port.
 4. **Offline `audit-ci.mjs` precision ceiling:** An indentation-aware block scanner (NOT a full YAML 1.2 AST parser) can hit edge-case false negatives on YAML anchors (`&`/`*`), merge keys (`<<:`), or flow mappings (`{ uses: ... }`). Mitigated by labeling every output `"confidence": "heuristic-fallback"` and running real `actionlint` + `zizmor` in CI.
-5. **Publishing auth switch (Phase 5):** Active `GITHUB_TOKEN` (fine-grained PAT) masks classic keyring `gho_` token (`repo`, `workflow`, `admin:org`). Creating `bilalabic/ci-craft` or pushing `.github/workflows/ci.yml` may require clearing `Env:GITHUB_TOKEN` *in-process only* (`Remove-Item Env:GITHUB_TOKEN`) so keyring auth executes with `workflow` scope. **Never print tokens.**
+5. **Publishing auth requirement (Phase 5):** Ensure the active GitHub CLI session includes repository-creation and `workflow` scopes before running publication commands (note that an environment-scoped `GITHUB_TOKEN` lacking `workflow` permission can override local CLI auth). **Never print tokens.**
 6. **Self-dogfooding CI SHA pinning:** Because `pinact` is absent locally, `.github/workflows/ci.yml` in the initial commit can either pin verified SHAs resolved read-only via `gh api repos/<owner>/<repo>/git/ref/tags/<tag>` (handling annotated tags!) or track verified major tags on commit 1 and run `pinact` on CI. Resolving exact commit SHAs via `gh api` during Phase 3/5 eliminates unpinned actions from commit 1 with zero fabricated hashes!
 7. **MIT vs `Apache-2.0` pre-release reversibility:** `Apache-2.0` is locked as the recommended default matching `11/11` `bilalabic` code repos; switch to `MIT` only *before* tagging `v1.0.0` if user wants zero YAML snippet licensing questions.
 8. **Claude Code `#31005` evolution:** If Anthropic ships native `.agents/skills/` support in 2027, `.claude-plugin/marketplace.json` remains harmless or removable in `v2.0.0`.

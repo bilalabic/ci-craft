@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // Licensed under the Apache License, Version 2.0 (see root LICENSE).
-// Static spec, budget, link, YAML, security, license, and freshness validator
-// for bilalabic/ci-craft. Runs strictly read-only.
+// Static spec, budget, link, YAML, security, license, freshness, SVG, and
+// baseline/eval schema validator for bilalabic/ci-craft. Runs strictly read-only.
 
-import { execFileSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -26,32 +26,54 @@ const ALLOWED_FRONTMATTER_KEYS = new Set([
 ]);
 
 const NAME_RE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const SHA40_RE = /^[0-9a-f]{40}$/i;
+const DOCKER_PIN_RE = /^docker:\/\/[^\s@]+@sha256:[0-9a-f]{64}$/i;
+const ACTION_SHA_RE = /^([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)(?:\/[^\s@]+)?@([0-9a-f]{40})$/i;
 
-// ADR §3.3 per-file hard budgets (lines + conservative YAML/table tokens B/2.8).
+// v1.1.0 per-file hard budgets (lines + conservative YAML/table tokens B/2.8).
+// Generous ~20% headroom above compressed targets so clean docs pass while bloat hard-fails.
 const SKILL_BUDGETS = [
-  { file: 'SKILL.md', maxLines: 380, maxConsTok: 4500 },
-  { file: 'references/platform-baseline.md', maxLines: 190, maxConsTok: 2300 },
-  { file: 'references/testing-strategy.md', maxLines: 190, maxConsTok: 2200 },
-  { file: 'references/gha-patterns.md', maxLines: 220, maxConsTok: 2600 },
-  { file: 'references/gitlab-and-other-ci.md', maxLines: 185, maxConsTok: 2200 },
-  { file: 'references/stack-tier1.md', maxLines: 225, maxConsTok: 2600 },
-  { file: 'references/stack-tier2.md', maxLines: 160, maxConsTok: 1900 },
-  { file: 'references/metrics-and-reporting.md', maxLines: 175, maxConsTok: 2000 },
-  { file: 'scripts/lib/stats.mjs', maxLines: 160, maxConsTok: null },
-  { file: 'scripts/audit-ci.mjs', maxLines: 380, maxConsTok: null },
-  { file: 'scripts/profile-ci.mjs', maxLines: 400, maxConsTok: null },
-  { file: 'scripts/calc-breakeven.mjs', maxLines: 230, maxConsTok: null },
+  { file: 'SKILL.md', maxLines: 250, maxConsTok: 3300 },
+  { file: 'assets/baseline.json', maxLines: 220, maxConsTok: null },
+  { file: 'references/platform-baseline.md', maxLines: 160, maxConsTok: 2200 },
+  { file: 'references/testing-strategy.md', maxLines: 130, maxConsTok: 1500 },
+  { file: 'references/gha-patterns.md', maxLines: 185, maxConsTok: 2350 },
+  { file: 'references/gitlab-and-other-ci.md', maxLines: 150, maxConsTok: 1900 },
+  { file: 'references/stack-tier1.md', maxLines: 200, maxConsTok: 2500 },
+  { file: 'references/stack-tier2.md', maxLines: 130, maxConsTok: 1650 },
+  { file: 'references/mobile-ci.md', maxLines: 100, maxConsTok: 1150 },
+  { file: 'references/metrics-and-reporting.md', maxLines: 125, maxConsTok: 1550 },
+  { file: 'scripts/lib/stats.mjs', maxLines: 240, maxConsTok: null },
+  { file: 'scripts/lib/baseline.mjs', maxLines: 80, maxConsTok: null },
+  { file: 'scripts/audit-ci.mjs', maxLines: 650, maxConsTok: null },
+  { file: 'scripts/profile-ci.mjs', maxLines: 520, maxConsTok: null },
+  { file: 'scripts/calc-breakeven.mjs', maxLines: 300, maxConsTok: null },
+  { file: 'scripts/analyze-tests.mjs', maxLines: 320, maxConsTok: null },
 ];
 
-// Live-verified 40-char commit SHAs allowlisted inside skills/ci-craft/ YAML fences (2026-12-06).
-const ALLOWLISTED_SHAS = new Map([
-  ['1db35dd8eee11c5894872e0b383ae6c406cf738d', 'astral-sh/setup-uv v10.4.0'],
-  ['3d3c42e5aac5ba805825da76410c181273ba90b1', 'actions/checkout v7.0.1'],
-  ['8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce', 'actions/setup-node v7.2.0'],
-  ['1b4550e929643b8b26a62303c6bd64814271a4f1', 'zizmorcore/zizmor-action v0.9.2'],
-  ['b4a0145386adfac90a0e85917a881f5755a52721', 'taiki-e/install-action v2.90.15'],
-  ['0af0be985a4cae71ecfaa64ef574a94b35dc722a', 'zizmorcore/zizmor v1.33.1'],
+// Live-verified 40-char commit SHAs strictly bound to owner/repo (lowercase key).
+// Verified via read-only `gh api` (2026-12-06); evil/repo@<good-sha> is rejected.
+const ALLOWLISTED_ACTION_SHAS = new Map([
+  ['astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951', 'astral-sh/setup-uv v10.4.2'],
+  ['astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d', 'astral-sh/setup-uv v10.4.0'],
+  ['actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1', 'actions/checkout v7.0.1'],
+  ['actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce', 'actions/setup-node v7.2.0'],
+  ['zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1', 'zizmorcore/zizmor-action v0.9.2'],
+  ['taiki-e/install-action@b4a0145386adfac90a0e85917a881f5755a52721', 'taiki-e/install-action v2.90.15'],
+  ['zizmorcore/zizmor@0af0be985a4cae71ecfaa64ef574a94b35dc722a', 'zizmorcore/zizmor v1.33.1'],
 ]);
+
+const EXPECTED_EVAL_NAMES = [
+  'bootstrap-ts-cli',
+  'stale-knowledge-trap',
+  'rounding-split-trap',
+  'flaky-triage-no-sleep',
+  'fork-rce-hardening',
+  'monorepo-c3-asymmetric',
+  'gitlab-per-second',
+  'offline-honesty-gate',
+];
 
 const PERMISSIVE_LICENSES = new Set([
   'MIT',
@@ -64,8 +86,19 @@ const PERMISSIVE_LICENSES = new Set([
   'BlueOak-1.0.0',
 ]);
 
-const TEXT_EXTENSIONS = new Set(['.md', '.mjs', '.yml', '.yaml', '.json', '.sh']);
-const TEXT_BASENAMES = new Set(['.editorconfig', '.gitattributes', '.gitignore']);
+const TEXT_EXTENSIONS = new Set([
+  '.md',
+  '.mjs',
+  '.yml',
+  '.yaml',
+  '.json',
+  '.sh',
+  '.svg',
+  '.xml',
+  '.toml',
+  '.txt',
+]);
+const TEXT_BASENAMES = new Set(['.editorconfig', '.gitattributes', '.gitignore', 'LICENSE']);
 const SKIP_DIRS = new Set(['node_modules', '.git']);
 
 // Custom YAML tag so GitLab CI `!reference [.base, script]` parses cleanly.
@@ -93,7 +126,13 @@ const SECRET_PATTERNS = [
 const BANNED_YAML_PATTERNS = [
   { label: 'Deleted catchpoint/workflow-telemetry-action', re: /catchpoint\/workflow-telemetry-action/i },
   { label: 'Shutdown BuildJet runner/cache', re: /\bbuildjet[-/]/i },
-  { label: 'Compromised tj-actions/changed-files@v45', re: /tj-actions\/changed-files@v(?:45(?:\.\d+\.\d+)?|[1-3]?\d(?:\.\d+\.\d+)?|4[0-4](?:\.\d+\.\d+)?)\b/i },
+  { label: 'Deprecated Cirrus runner/action', re: /\bcirruslabs\/|\bghcr\.io\/cirruslabs\b|\bcirrus-runners?\b/i },
+  { label: 'Sunset Earthly action', re: /\bearthly\/actions-/i },
+  { label: 'Deprecated @nx/*-cache bucket plugin (CVE-2025-36852)', re: /@nx\/(?:s3|gcs|azure)-cache\b/i },
+  {
+    label: 'Compromised tj-actions/changed-files@<=v45',
+    re: /tj-actions\/changed-files@v(?:45(?:\.\d+\.\d+)?|[1-3]?\d(?:\.\d+\.\d+)?|4[0-4](?:\.\d+\.\d+)?)\b/i,
+  },
   { label: 'Archived actions/gh-actions-cache', re: /actions\/gh-actions-cache/i },
   {
     label: 'Floating astral-sh/setup-uv tag (>= v8 requires exact semver or SHA)',
@@ -102,6 +141,16 @@ const BANNED_YAML_PATTERNS = [
 ];
 
 const PIPE_TO_SHELL_RE = /\b(?:curl|wget)\b[^\n|]*\|\s*(?:sudo\s+)?(?:ba|z|da|a)?sh\b/i;
+
+const FORBIDDEN_SVG_TAGS = new Set([
+  'script',
+  'foreignobject',
+  'lineargradient',
+  'radialgradient',
+  'filter',
+]);
+
+const ALLOWED_XML_ENTITIES_RE = /^&(?:amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+);/;
 
 function toPosix(p) {
   return p.replaceAll('\\', '/');
@@ -159,8 +208,15 @@ function slugifyHeading(raw) {
   s = s.replace(/<[^>]+>/g, '');
   s = s.replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1');
   s = s.replace(/\[([^\]]+)\]\([^)]*\)/g, '$1');
-  s = s.replace(/`([^`]+)`/g, '$1');
-  s = s.replace(/[*_~]/g, '');
+  // Preserve literal underscores inside inline code spans (matches github-slugger).
+  const codeTokens = [];
+  s = s.replace(/`([^`]+)`/g, (_, inner) => {
+    const idx = codeTokens.push(inner) - 1;
+    return `\u0000CODE${idx}\u0000`;
+  });
+  s = s.replace(/[*~]/g, '');
+  s = s.replace(/(^|[\s(])_+([^_]+?)_+(?=$|[\s),.!?:;])/g, '$1$2');
+  s = s.replace(/\u0000CODE(\d+)\u0000/g, (_, i) => codeTokens[Number(i)]);
   s = s.toLowerCase();
   // GitHub-style slug: keep Unicode letters, marks, numbers, spaces, hyphens, underscores.
   s = s.replace(/[^\p{L}\p{M}\p{N}\s_-]/gu, '');
@@ -184,12 +240,23 @@ function extractHeadingSlugs(mdText) {
         inFence = true;
         fenceChar = marker[0];
         fenceLen = marker.length;
-      } else if (marker[0] === fenceChar && marker.length >= fenceLen && /^\s*(`{3,}|~{3,})\s*$/.test(line)) {
+      } else if (
+        marker[0] === fenceChar &&
+        marker.length >= fenceLen &&
+        /^\s*(`{3,}|~{3,})\s*$/.test(line)
+      ) {
         inFence = false;
       }
       continue;
     }
     if (inFence) continue;
+
+    // Capture explicit HTML anchor ids/names outside code fences.
+    for (const am of line.matchAll(/<a\b[^>]*\b(?:id|name)=["']([^"']+)["']/gi)) {
+      slugs.add(am[1]);
+      slugs.add(am[1].toLowerCase());
+    }
+
     const hm = line.match(/^#{1,6}\s+(.+?)\s*$/);
     if (!hm) continue;
     const base = slugifyHeading(hm[1]);
@@ -202,6 +269,7 @@ function extractHeadingSlugs(mdText) {
 
 function extractFencedBlocks(mdText) {
   const blocks = [];
+  const unclosed = [];
   const lines = mdText.split('\n');
   let active = null;
 
@@ -232,10 +300,34 @@ function extractFencedBlocks(mdText) {
       }
     }
   }
-  return blocks;
+  if (active) {
+    unclosed.push({ lang: active.lang, startLine: active.startLine });
+  }
+  return { blocks, unclosed };
 }
 
-function extractMarkdownLinks(mdText) {
+function stripInlineCodeSpans(line) {
+  // Handle single- and multi-backtick spans (`code`, ``code with ` ``).
+  let out = '';
+  let i = 0;
+  while (i < line.length) {
+    if (line[i] === '`') {
+      let ticks = 0;
+      while (i + ticks < line.length && line[i + ticks] === '`') ticks += 1;
+      const closeMarker = '`'.repeat(ticks);
+      const end = line.indexOf(closeMarker, i + ticks);
+      if (end !== -1) {
+        i = end + ticks;
+        continue;
+      }
+    }
+    out += line[i];
+    i += 1;
+  }
+  return out;
+}
+
+function extractMarkdownAndHtmlLinks(mdText) {
   const links = [];
   const lines = mdText.split('\n');
   let inFence = false;
@@ -251,25 +343,67 @@ function extractMarkdownLinks(mdText) {
         inFence = true;
         fenceChar = marker[0];
         fenceLen = marker.length;
-      } else if (marker[0] === fenceChar && marker.length >= fenceLen && /^\s*(`{3,}|~{3,})\s*$/.test(line)) {
+      } else if (
+        marker[0] === fenceChar &&
+        marker.length >= fenceLen &&
+        /^\s*(`{3,}|~{3,})\s*$/.test(line)
+      ) {
         inFence = false;
       }
       continue;
     }
     if (inFence) continue;
-    // Strip inline code spans so example markdown links inside backticks are ignored.
-    const cleaned = line.replace(/`+[^`]*`+/g, '');
-    const linkRe = /(?<!\\)\[[^\]]*\]\(([^)]+)\)/g;
+
+    const cleaned = stripInlineCodeSpans(line);
+
+    // 1) Markdown links & images (supports nested ![alt](img) inside [..](url)).
+    const linkRe = /(?<!\\)\[(?:[^\[\]]|\[[^\]]*\])*\]\(([^)]+)\)/g;
     let m;
     while ((m = linkRe.exec(cleaned)) !== null) {
       let raw = m[1].trim();
-      if (raw.startsWith('<') && raw.endsWith('>')) {
-        raw = raw.slice(1, -1).trim();
+      const anglePath = raw.match(/^<([^<>]+)>$/);
+      if (anglePath) {
+        const inner = anglePath[1].trim();
+        // Skip placeholder tokens such as <path> or <url> unless they clearly contain a path/anchor.
+        if (!/[/.#]/.test(inner)) continue;
+        raw = inner;
       } else {
         const titleSplit = raw.match(/^(\S+)\s+["'(]/);
         if (titleSplit) raw = titleSplit[1];
       }
-      links.push({ target: raw, line: i + 1 });
+      links.push({ target: raw, line: i + 1, kind: 'md' });
+    }
+
+    // Also catch the inner image target when wrapped as [![alt](img)](url).
+    const nestedImgRe = /(?<!\\)!\[[^\]]*\]\(([^)]+)\)/g;
+    while ((m = nestedImgRe.exec(cleaned)) !== null) {
+      let raw = m[1].trim();
+      const titleSplit = raw.match(/^(\S+)\s+["'(]/);
+      if (titleSplit) raw = titleSplit[1];
+      const dup = links.some((l) => l.line === i + 1 && l.target === raw && l.kind === 'md');
+      if (!dup) links.push({ target: raw, line: i + 1, kind: 'md' });
+    }
+
+    // 2) HTML src, href, and srcset attributes inside tags.
+    const tagRe = /<[a-zA-Z][a-zA-Z0-9-]*\b[^>]*>/g;
+    let tm;
+    while ((tm = tagRe.exec(cleaned)) !== null) {
+      const tag = tm[0];
+      const attrRe = /\b(src|href|srcset)\s*=\s*(?:"([^"]*)"|'([^']*)')/gi;
+      let am;
+      while ((am = attrRe.exec(tag)) !== null) {
+        const attrName = am[1].toLowerCase();
+        const attrVal = (am[2] ?? am[3] ?? '').trim();
+        if (!attrVal) continue;
+        if (attrName === 'srcset') {
+          for (const candidate of attrVal.split(',')) {
+            const urlPart = candidate.trim().split(/\s+/)[0];
+            if (urlPart) links.push({ target: urlPart, line: i + 1, kind: 'html-srcset' });
+          }
+        } else {
+          links.push({ target: attrVal, line: i + 1, kind: `html-${attrName}` });
+        }
+      }
     }
   }
   return links;
@@ -282,6 +416,281 @@ function dedent(text) {
     .map((l) => l.match(/^(\s*)/)[1].length);
   const minIndent = indents.length > 0 ? Math.min(...indents) : 0;
   return minIndent > 0 ? lines.map((l) => l.slice(minIndent)).join('\n') : text;
+}
+
+function collectActionUsesFromYaml(yamlText) {
+  const usesList = [];
+  let doc;
+  try {
+    doc = parseYaml(yamlText, { uniqueKeys: false });
+  } catch {
+    return usesList;
+  }
+  if (!doc || typeof doc !== 'object' || Array.isArray(doc)) return usesList;
+  const jobs = doc.jobs;
+  if (!jobs || typeof jobs !== 'object' || Array.isArray(jobs)) return usesList;
+
+  for (const [jobId, job] of Object.entries(jobs)) {
+    if (!job || typeof job !== 'object') continue;
+    if (typeof job.uses === 'string') {
+      usesList.push({ job: jobId, spec: job.uses.trim(), scope: 'job' });
+    }
+    if (Array.isArray(job.steps)) {
+      for (const step of job.steps) {
+        if (step && typeof step === 'object' && typeof step.uses === 'string') {
+          usesList.push({ job: jobId, spec: step.uses.trim(), scope: 'step' });
+        }
+      }
+    }
+  }
+  return usesList;
+}
+
+function checkBoundShasInText(text, sourceLabel, rep) {
+  // Match every @<40-hex> occurrence and verify preceding owner/repo matches ALLOWLISTED_ACTION_SHAS.
+  const lines = text.split('\n');
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i];
+    const re = /@([0-9a-f]{40})\b/gi;
+    let m;
+    while ((m = re.exec(line)) !== null) {
+      const sha = m[1].toLowerCase();
+      const before = line.slice(0, m.index);
+      const repoMatch = before.match(/([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)(?:\/[^\s@#:'"`]+)?$/);
+      if (!repoMatch) {
+        rep.error(`${sourceLabel}:${i + 1}: unbound 40-char SHA "@${sha}" (must bind to allowlisted owner/repo@sha)`);
+        continue;
+      }
+      const key = `${repoMatch[1].toLowerCase()}@${sha}`;
+      if (!ALLOWLISTED_ACTION_SHAS.has(key)) {
+        rep.error(`${sourceLabel}:${i + 1}: unallowlisted action SHA "${key}"`);
+      }
+    }
+  }
+}
+
+function validateSvgWellFormedAndSafe(svgText, relPath, rep) {
+  let cursor = svgText;
+
+  // Reject DOCTYPE / ENTITY (XXE / external DTD surface).
+  if (/<!(?:DOCTYPE|ENTITY)\b/i.test(cursor)) {
+    rep.error(`${relPath}: forbidden <!DOCTYPE or <!ENTITY declaration`);
+  }
+
+  // Strip optional leading XML declaration.
+  cursor = cursor.replace(/^\s*<\?xml\b[\s\S]*?\?>/, '');
+  if (/<\?/.test(cursor)) {
+    rep.error(`${relPath}: unexpected XML processing instruction`);
+  }
+
+  // Validate and strip XML comments (forbid unclosed comments or embedded '--').
+  let noComments = '';
+  let idx = 0;
+  while (idx < cursor.length) {
+    const start = cursor.indexOf('<!--', idx);
+    if (start === -1) {
+      noComments += cursor.slice(idx);
+      break;
+    }
+    noComments += cursor.slice(idx, start);
+    const end = cursor.indexOf('-->', start + 4);
+    if (end === -1) {
+      rep.error(`${relPath}: unclosed XML comment`);
+      return;
+    }
+    const body = cursor.slice(start + 4, end);
+    if (body.includes('--')) {
+      rep.error(`${relPath}: invalid "--" sequence inside XML comment`);
+    }
+    idx = end + 3;
+  }
+
+  if (noComments.includes('-->')) {
+    rep.error(`${relPath}: stray closing comment marker "-->"`);
+  }
+
+  // Reject unclosed CDATA blocks; inspect CDATA content for @import/http(s)/javascript:/data:.
+  let cleaned = '';
+  idx = 0;
+  while (idx < noComments.length) {
+    const start = noComments.indexOf('<![CDATA[', idx);
+    if (start === -1) {
+      cleaned += noComments.slice(idx);
+      break;
+    }
+    cleaned += noComments.slice(idx, start);
+    const end = noComments.indexOf(']]>', start + 9);
+    if (end === -1) {
+      rep.error(`${relPath}: unclosed CDATA section`);
+      return;
+    }
+    const cdata = noComments.slice(start + 9, end);
+    if (/@import\b/i.test(cdata)) rep.error(`${relPath}: forbidden @import in CDATA`);
+    if (/javascript\s*:/i.test(cdata)) rep.error(`${relPath}: forbidden javascript: URL in CDATA`);
+    if (/\bdata\s*:/i.test(cdata)) rep.error(`${relPath}: forbidden data: URL in CDATA`);
+    if (/https?:\/\//i.test(cdata)) rep.error(`${relPath}: forbidden external URL in CDATA`);
+    idx = end + 3;
+  }
+
+  const stack = [];
+  let rootCount = 0;
+  let rootTag = null;
+  let rootAttrs = null;
+  let inStyle = false;
+  let pos = 0;
+
+  const checkEntities = (segment, context) => {
+    for (let i = 0; i < segment.length; i += 1) {
+      if (segment[i] === '&' && !ALLOWED_XML_ENTITIES_RE.test(segment.slice(i))) {
+        rep.error(`${relPath}: unescaped "&" or unknown entity in ${context}`);
+        break;
+      }
+    }
+  };
+
+  while (pos < cleaned.length) {
+    const lt = cleaned.indexOf('<', pos);
+    if (lt === -1) {
+      const tail = cleaned.slice(pos);
+      if (tail.trim().length > 0 && stack.length === 0) {
+        rep.error(`${relPath}: unexpected non-whitespace text outside root element`);
+      }
+      checkEntities(tail, 'text');
+      break;
+    }
+
+    const textBetween = cleaned.slice(pos, lt);
+    if (stack.length === 0 && textBetween.trim().length > 0) {
+      rep.error(`${relPath}: unexpected text before/after root <svg>`);
+    }
+    if (inStyle) {
+      if (/@import\b/i.test(textBetween)) rep.error(`${relPath}: forbidden @import inside <style>`);
+      if (/javascript\s*:/i.test(textBetween)) rep.error(`${relPath}: forbidden javascript: inside <style>`);
+      if (/\bdata\s*:/i.test(textBetween)) rep.error(`${relPath}: forbidden data: URL inside <style>`);
+      if (/https?:\/\//i.test(textBetween)) rep.error(`${relPath}: forbidden external URL inside <style>`);
+    }
+    checkEntities(textBetween, 'text');
+
+    // Find closing '>' respecting quoted attribute strings.
+    let gt = -1;
+    let quote = '';
+    for (let i = lt + 1; i < cleaned.length; i += 1) {
+      const ch = cleaned[i];
+      if (quote) {
+        if (ch === quote) quote = '';
+      } else if (ch === '"' || ch === "'") {
+        quote = ch;
+      } else if (ch === '<') {
+        rep.error(`${relPath}: unescaped "<" inside tag`);
+        return;
+      } else if (ch === '>') {
+        gt = i;
+        break;
+      }
+    }
+    if (gt === -1) {
+      rep.error(`${relPath}: unclosed XML tag starting at offset ${lt}`);
+      return;
+    }
+
+    const inner = cleaned.slice(lt + 1, gt);
+    pos = gt + 1;
+
+    // Closing tag </name>
+    if (inner.startsWith('/')) {
+      const closeName = inner.slice(1).trim();
+      if (!/^[A-Za-z_][\w:.-]*$/.test(closeName)) {
+        rep.error(`${relPath}: malformed closing tag "</${inner.slice(1)}>"`);
+        return;
+      }
+      const top = stack.pop();
+      if (top !== closeName) {
+        rep.error(`${relPath}: mismatched closing tag "</${closeName}>" (expected "</${top ?? 'EOF'}>")`);
+        return;
+      }
+      if (closeName.toLowerCase() === 'style') inStyle = false;
+      continue;
+    }
+
+    const selfClosing = inner.endsWith('/');
+    const tagBody = (selfClosing ? inner.slice(0, -1) : inner).trim();
+    const nameMatch = tagBody.match(/^([A-Za-z_][\w:.-]*)([\s\S]*)$/);
+    if (!nameMatch) {
+      rep.error(`${relPath}: malformed opening tag "<${inner.slice(0, 40)}>"`);
+      return;
+    }
+    const tagName = nameMatch[1];
+    const attrStr = nameMatch[2];
+    const tagLower = tagName.toLowerCase();
+
+    if (FORBIDDEN_SVG_TAGS.has(tagLower)) {
+      rep.error(`${relPath}: forbidden SVG element <${tagName}> (Camo/safety policy)`);
+    }
+
+    // Parse & validate attributes strictly.
+    const seenAttrs = new Map();
+    let ai = 0;
+    while (ai < attrStr.length) {
+      while (ai < attrStr.length && /\s/.test(attrStr[ai])) ai += 1;
+      if (ai >= attrStr.length) break;
+      const am = attrStr.slice(ai).match(/^([A-Za-z_][\w:.-]*)\s*=\s*("([^"]*)"|'([^']*)')/);
+      if (!am) {
+        rep.error(`${relPath}: malformed attribute on <${tagName}> near "${attrStr.slice(ai, ai + 30)}"`);
+        return;
+      }
+      const attrName = am[1];
+      const attrVal = am[3] ?? am[4] ?? '';
+      ai += am[0].length;
+
+      if (seenAttrs.has(attrName)) {
+        rep.error(`${relPath}: duplicate attribute "${attrName}" on <${tagName}>`);
+      }
+      seenAttrs.set(attrName, attrVal);
+      checkEntities(attrVal, `attribute ${attrName}`);
+
+      const attrLower = attrName.toLowerCase();
+      if (/^on[a-z]+$/i.test(attrLower)) {
+        rep.error(`${relPath}: forbidden inline event handler "${attrName}=" on <${tagName}>`);
+      }
+      if (/javascript\s*:/i.test(attrVal)) {
+        rep.error(`${relPath}: forbidden javascript: URI in ${attrName} on <${tagName}>`);
+      }
+      if (/\bdata\s*:/i.test(attrVal)) {
+        rep.error(`${relPath}: forbidden data: URI in ${attrName} on <${tagName}>`);
+      }
+      if (/@import\b/i.test(attrVal)) {
+        rep.error(`${relPath}: forbidden @import in ${attrName} on <${tagName}>`);
+      }
+      const isXmlns = attrLower === 'xmlns' || attrLower.startsWith('xmlns:');
+      if (!isXmlns && /https?:\/\//i.test(attrVal)) {
+        rep.error(`${relPath}: forbidden external URL in ${attrName}="${attrVal}" on <${tagName}>`);
+      }
+    }
+
+    if (stack.length === 0) {
+      rootCount += 1;
+      rootTag = tagName;
+      rootAttrs = seenAttrs;
+    }
+    if (!selfClosing) {
+      stack.push(tagName);
+      if (tagLower === 'style') inStyle = true;
+    }
+  }
+
+  if (stack.length > 0) {
+    rep.error(`${relPath}: unclosed XML element(s): ${stack.join(', ')}`);
+  }
+  if (rootCount !== 1 || rootTag !== 'svg') {
+    rep.error(`${relPath}: expected single root <svg> element (found count=${rootCount}, root=${rootTag})`);
+  } else if (rootAttrs) {
+    for (const reqAttr of ['viewBox', 'width', 'height']) {
+      const val = rootAttrs.get(reqAttr);
+      if (!val || !val.trim()) {
+        rep.error(`${relPath}: root <svg> missing required "${reqAttr}" attribute`);
+      }
+    }
+  }
 }
 
 function createReporter() {
@@ -434,7 +843,6 @@ function checkSkillTreePurity(rep) {
       rep.error(`Forbidden file inside skill tree: skills/${SKILL_NAME}/${rel}`);
     }
   }
-  // Also ensure zero symlinks anywhere else in the repo (Windows portability).
   const repoWalk = walkFiles(ROOT);
   for (const sym of repoWalk.symlinks) {
     rep.error(`Symlink forbidden in repository (breaks Windows clones): ${relPosix(sym)}`);
@@ -505,7 +913,7 @@ function checkMarketplaceManifest(rep) {
 }
 
 function checkEncodingAndLf(rep) {
-  rep.start(4, 'UTF-8 no-BOM and strict LF line-ending gate');
+  rep.start(4, 'UTF-8 no-BOM and strict LF line-ending gate (incl. *.svg)');
   const { files } = walkFiles(ROOT);
   let checked = 0;
   for (const f of files) {
@@ -529,7 +937,7 @@ function checkEncodingAndLf(rep) {
 }
 
 function checkBudgets(rep) {
-  rep.start(5, 'Line & dual token-budget gate (ADR §3.3)');
+  rep.start(5, 'Line & dual token-budget gate (v1.1.0)');
   const rows = [];
   for (const spec of SKILL_BUDGETS) {
     const abs = path.join(SKILL_DIR, spec.file);
@@ -554,10 +962,11 @@ function checkBudgets(rep) {
     }
     rows.push({ file: spec.file, lines, bytes, proseTok, consTok, spec, ok });
   }
-  // Warn if unexpected extra files live inside skills/ci-craft/.
+  let actualCount = 0;
   if (fs.existsSync(SKILL_DIR)) {
     const expected = new Set(SKILL_BUDGETS.map((b) => b.file));
     const { files } = walkFiles(SKILL_DIR);
+    actualCount = files.length;
     for (const f of files) {
       const rel = toPosix(path.relative(SKILL_DIR, f));
       if (!expected.has(rel)) {
@@ -565,11 +974,13 @@ function checkBudgets(rep) {
       }
     }
   }
+  const present = rows.filter((r) => !r.missing).length;
+  rep.note(`${present}/${SKILL_BUDGETS.length} budgeted files present (${actualCount} total in skill tree)`);
   return rows;
 }
 
 function checkLinksAndDepth(rep) {
-  rep.start(6, 'Case-sensitive internal links & 1-hop reference depth gate');
+  rep.start(6, 'Case-sensitive internal MD/HTML links & 1-hop depth (all repo .md)');
   const slugCache = new Map();
   const getSlugs = (absFile) => {
     if (!slugCache.has(absFile)) {
@@ -578,36 +989,39 @@ function checkLinksAndDepth(rep) {
     return slugCache.get(absFile);
   };
 
-  const mdFiles = [];
-  if (fs.existsSync(SKILL_DIR)) {
-    const { files } = walkFiles(SKILL_DIR);
-    for (const f of files) {
-      if (f.endsWith('.md')) mdFiles.push({ path: f, scope: 'skill' });
-    }
-  }
-  const readmePath = path.join(ROOT, 'README.md');
-  if (fs.existsSync(readmePath)) {
-    mdFiles.push({ path: readmePath, scope: 'readme' });
-  }
+  const { files: allFiles } = walkFiles(ROOT);
+  const mdFiles = allFiles
+    .filter((f) => f.toLowerCase().endsWith('.md'))
+    .sort()
+    .map((f) => {
+      const rel = relPosix(f);
+      const isSkill = rel.startsWith(`skills/${SKILL_NAME}/`);
+      return { path: f, scope: isSkill ? 'skill' : 'repo' };
+    });
 
   let totalChecked = 0;
+  let htmlChecked = 0;
   for (const item of mdFiles) {
     const text = fs.readFileSync(item.path, 'utf8');
-    const links = extractMarkdownLinks(text);
+    const links = extractMarkdownAndHtmlLinks(text);
     const relSrc = relPosix(item.path);
     const inRefsDir = toPosix(path.relative(SKILL_DIR, item.path)).startsWith('references/');
 
-    for (const { target, line } of links) {
+    for (const { target, line, kind } of links) {
       if (
         !target ||
-        /^(?:https?|mailto|file|conversation|data):/i.test(target) ||
-        target.startsWith('<')
+        /^(?:https?|mailto|file|conversation|data|javascript):/i.test(target) ||
+        target.startsWith('<') ||
+        /[<>]/.test(target)
       ) {
         continue;
       }
+
       const hashIdx = target.indexOf('#');
-      const rawPath = hashIdx === -1 ? target : target.slice(0, hashIdx);
+      const beforeHash = hashIdx === -1 ? target : target.slice(0, hashIdx);
       const rawAnchor = hashIdx === -1 ? '' : target.slice(hashIdx + 1);
+      const queryIdx = beforeHash.indexOf('?');
+      const rawPath = queryIdx === -1 ? beforeHash : beforeHash.slice(0, queryIdx);
 
       let decodedPath = rawPath;
       let decodedAnchor = rawAnchor;
@@ -618,12 +1032,14 @@ function checkLinksAndDepth(rep) {
         // Keep raw if not valid percent-encoding.
       }
 
-      if (item.scope === 'readme' && toPosix(decodedPath).replace(/^\.\//, '').startsWith('docs/research/')) {
-        continue;
-      }
-
       totalChecked += 1;
-      const targetAbs = decodedPath ? path.resolve(path.dirname(item.path), decodedPath) : item.path;
+      if (kind !== 'md') htmlChecked += 1;
+
+      const targetAbs = decodedPath
+        ? (decodedPath.startsWith('/')
+          ? path.resolve(ROOT, decodedPath.slice(1))
+          : path.resolve(path.dirname(item.path), decodedPath))
+        : item.path;
 
       if (item.scope === 'skill') {
         const relToSkill = path.relative(SKILL_DIR, targetAbs);
@@ -641,11 +1057,11 @@ function checkLinksAndDepth(rep) {
 
       const checkRoot = item.scope === 'skill' ? SKILL_DIR : ROOT;
       if (!existsExactCase(targetAbs, checkRoot)) {
-        rep.error(`${relSrc}:${line} broken or wrong-case link target "${target}"`);
+        rep.error(`${relSrc}:${line} broken or wrong-case ${kind} target "${target}"`);
         continue;
       }
 
-      if (decodedAnchor && fs.lstatSync(targetAbs).isFile() && targetAbs.endsWith('.md')) {
+      if (decodedAnchor && fs.lstatSync(targetAbs).isFile() && targetAbs.toLowerCase().endsWith('.md')) {
         const slugs = getSlugs(targetAbs);
         const anchorLower = decodedAnchor.toLowerCase();
         if (!slugs.has(decodedAnchor) && !slugs.has(anchorLower)) {
@@ -654,11 +1070,11 @@ function checkLinksAndDepth(rep) {
       }
     }
   }
-  rep.note(`${totalChecked} relative links verified across ${mdFiles.length} Markdown files`);
+  rep.note(`${totalChecked} relative links (${htmlChecked} HTML) verified across ${mdFiles.length} Markdown files`);
 }
 
 function checkYamlBlocks(rep) {
-  rep.start(7, 'YAML parse check (workflow files + fenced skill blocks)');
+  rep.start(7, 'YAML parse & closed-fence check (workflows + fenced skill blocks)');
   let parsedCount = 0;
 
   const validateYamlString = (sourceLabel, text, allowFragment = false) => {
@@ -708,7 +1124,10 @@ function checkYamlBlocks(rep) {
     const { files } = walkFiles(SKILL_DIR);
     for (const f of files) {
       if (!f.endsWith('.md')) continue;
-      const blocks = extractFencedBlocks(fs.readFileSync(f, 'utf8'));
+      const { blocks, unclosed } = extractFencedBlocks(fs.readFileSync(f, 'utf8'));
+      for (const u of unclosed) {
+        rep.error(`${relPosix(f)}:${u.startLine}: unclosed fenced code block (${u.lang || 'plain'})`);
+      }
       for (const b of blocks) {
         if (b.lang !== 'yaml' && b.lang !== 'yml') continue;
         validateYamlString(`${relPosix(f)}:${b.startLine}`, b.content, true);
@@ -719,8 +1138,9 @@ function checkYamlBlocks(rep) {
 }
 
 function checkSecurityAndAntiHallucination(rep) {
-  rep.start(8, 'Security, secret, shell-safety & anti-hallucination scan');
+  rep.start(8, 'Security, secret, shell-safety, pinned-uses & SHA-binding scan');
   const { files } = walkFiles(ROOT);
+  let workflowUsesChecked = 0;
 
   for (const f of files) {
     const rel = relPosix(f);
@@ -737,7 +1157,10 @@ function checkSecurityAndAntiHallucination(rep) {
     if (rel.startsWith('docs/research/') || rel.startsWith('tests/fixtures/')) continue;
 
     if (rel.startsWith(`skills/${SKILL_NAME}/scripts/`) && ext === '.mjs') {
-      if (/\bchild_process\.exec(?:Sync)?\s*\(/.test(text) || /import\s*\{[^}]*\bexec(?:Sync)?\b[^}]*\}\s*from\s*['"](?:node:)?child_process['"]/.test(text)) {
+      if (
+        /\bchild_process\.exec(?:Sync)?\s*\(/.test(text) ||
+        /import\s*\{[^}]*\bexec(?:Sync)?\b[^}]*\}\s*from\s*['"](?:node:)?child_process['"]/.test(text)
+      ) {
         rep.error(`${rel}: forbidden child_process exec()/execSync() usage (use execFileSync)`);
       }
       if (/from\s*['"]child_process['"]/.test(text)) {
@@ -764,16 +1187,40 @@ function checkSecurityAndAntiHallucination(rep) {
       if (PIPE_TO_SHELL_RE.test(text)) {
         rep.error(`${rel}: forbidden curl/wget pipe-to-shell command`);
       }
-      for (const sm of text.matchAll(/@([0-9a-f]{40})\b/gi)) {
-        const sha = sm[1].toLowerCase();
-        if (!ALLOWLISTED_SHAS.has(sha)) {
-          rep.error(`${rel}: unallowlisted 40-char SHA "${sha}" in workflow file`);
+      for (const banned of BANNED_YAML_PATTERNS) {
+        if (banned.re.test(text)) {
+          rep.error(`${rel}: banned identifier in workflow (${banned.label})`);
         }
       }
+      const usesEntries = collectActionUsesFromYaml(text);
+      for (const { job, spec, scope } of usesEntries) {
+        if (spec.startsWith('./')) continue;
+        workflowUsesChecked += 1;
+        if (spec.startsWith('docker://')) {
+          if (!DOCKER_PIN_RE.test(spec)) {
+            rep.error(`${rel} (job "${job}" ${scope}): unpinned docker:// uses "${spec}" (must pin @sha256:<64-hex>)`);
+          }
+          continue;
+        }
+        const m = spec.match(ACTION_SHA_RE);
+        if (!m) {
+          rep.error(`${rel} (job "${job}" ${scope}): unpinned non-local uses "${spec}" (must pin @<40-hex>)`);
+          continue;
+        }
+        const boundKey = `${m[1].toLowerCase()}@${m[2].toLowerCase()}`;
+        if (!ALLOWLISTED_ACTION_SHAS.has(boundKey)) {
+          rep.error(`${rel} (job "${job}" ${scope}): unallowlisted owner/repo@sha "${boundKey}"`);
+        }
+      }
+      // Also guard against stray @<40-hex> outside parsed uses: nodes.
+      checkBoundShasInText(text, rel, rep);
     }
 
     if (rel.startsWith(`skills/${SKILL_NAME}/`) && ext === '.md') {
-      const blocks = extractFencedBlocks(text);
+      const { blocks, unclosed } = extractFencedBlocks(text);
+      for (const u of unclosed) {
+        rep.error(`${rel}:${u.startLine}: unclosed fenced block skipped during security scan`);
+      }
       for (const b of blocks) {
         const firstLine = (b.content.trim().split('\n')[0] || '').trim();
         const isBadExample = /^#\s*(?:intentional-bad|intentional-invalid|anti-pattern|bad-example)\b/i.test(firstLine);
@@ -789,17 +1236,12 @@ function checkSecurityAndAntiHallucination(rep) {
               rep.error(`${rel}:${b.startLine}: banned identifier in recommended YAML (${banned.label})`);
             }
           }
-          const shaMatches = b.content.matchAll(/@([0-9a-f]{40})\b/gi);
-          for (const sm of shaMatches) {
-            const sha = sm[1].toLowerCase();
-            if (!ALLOWLISTED_SHAS.has(sha)) {
-              rep.error(`${rel}:${b.startLine}: unallowlisted 40-char SHA "${sha}" in skill YAML fence`);
-            }
-          }
+          checkBoundShasInText(b.content, `${rel}:${b.startLine}`, rep);
         }
       }
     }
   }
+  rep.note(`${workflowUsesChecked} pinned workflow uses: verified (${ALLOWLISTED_ACTION_SHAS.size} allowlisted owner/repo@sha)`);
 }
 
 function checkLicenses(rep) {
@@ -822,29 +1264,40 @@ function checkLicenses(rep) {
     }
     const nmDir = path.join(ROOT, 'node_modules');
     if (fs.existsSync(nmDir)) {
+      const seen = new Set();
       const scanPkgDir = (dir) => {
         for (const entry of fs.readdirSync(dir)) {
           if (entry.startsWith('.')) continue;
           const full = path.join(dir, entry);
-          if (!fs.lstatSync(full).isDirectory()) continue;
+          const stat = fs.lstatSync(full);
+          if (stat.isSymbolicLink() || !stat.isDirectory()) continue;
           if (entry.startsWith('@')) {
             scanPkgDir(full);
             continue;
           }
           const depPkgPath = path.join(full, 'package.json');
-          if (!fs.existsSync(depPkgPath)) continue;
-          const depPkg = JSON.parse(fs.readFileSync(depPkgPath, 'utf8'));
-          const spdx = typeof depPkg.license === 'string' ? depPkg.license : depPkg.license?.type;
-          if (!spdx || !PERMISSIVE_LICENSES.has(spdx)) {
-            rep.error(`Non-permissive dependency license: ${depPkg.name}@${depPkg.version} (${spdx ?? 'missing'})`);
-          } else {
-            rep.note(`${depPkg.name}@${depPkg.version}: ${spdx}`);
+          if (fs.existsSync(depPkgPath)) {
+            const depPkg = JSON.parse(fs.readFileSync(depPkgPath, 'utf8'));
+            const id = `${depPkg.name}@${depPkg.version}`;
+            if (!seen.has(id)) {
+              seen.add(id);
+              const spdx = typeof depPkg.license === 'string' ? depPkg.license : depPkg.license?.type;
+              if (!spdx || !PERMISSIVE_LICENSES.has(spdx)) {
+                rep.error(`Non-permissive dependency license: ${id} (${spdx ?? 'missing'})`);
+              } else {
+                rep.note(`${id}: ${spdx}`);
+              }
+            }
+          }
+          const nested = path.join(full, 'node_modules');
+          if (fs.existsSync(nested) && fs.lstatSync(nested).isDirectory()) {
+            scanPkgDir(nested);
           }
         }
       };
       scanPkgDir(nmDir);
     } else if (pkg.devDependencies && Object.keys(pkg.devDependencies).length > 0) {
-      rep.warn('node_modules/ absent; run npm.cmd install to audit installed devDependency licenses');
+      rep.warn('node_modules/ absent; run "npm install" to audit installed devDependency licenses');
     }
   }
 
@@ -862,29 +1315,47 @@ function checkLicenses(rep) {
   }
 }
 
-function checkFreshness(rep) {
-  rep.start(10, 'Platform baseline freshness TTL (90 days)');
+function readPlatformBaselineDate() {
   const baselinePath = path.join(SKILL_DIR, 'references', 'platform-baseline.md');
-  if (!fs.existsSync(baselinePath)) {
-    rep.error(`Missing ${relPosix(baselinePath)}`);
-    return;
-  }
+  if (!fs.existsSync(baselinePath)) return { exists: false, date: null };
   const text = fs.readFileSync(baselinePath, 'utf8');
   const m = text.match(/last_verified\s*:\s*['"`]?(\d{4}-\d{2}-\d{2})['"`]?/i);
-  if (!m) {
+  return { exists: true, date: m ? m[1] : null };
+}
+
+function checkFreshness(rep) {
+  rep.start(10, 'Platform baseline freshness TTL (90 days)');
+  const { exists, date } = readPlatformBaselineDate();
+  if (!exists) {
+    rep.error(`Missing skills/${SKILL_NAME}/references/platform-baseline.md`);
+    return;
+  }
+  if (!date) {
     rep.error('references/platform-baseline.md is missing "last_verified: YYYY-MM-DD"');
     return;
   }
-  const parsed = Date.parse(`${m[1]}T00:00:00Z`);
+  const parsed = Date.parse(`${date}T00:00:00Z`);
   if (Number.isNaN(parsed)) {
-    rep.error(`Invalid last_verified date "${m[1]}"`);
+    rep.error(`Invalid last_verified date "${date}"`);
     return;
   }
+  let ttlDays = 90;
+  const jsonPath = path.join(SKILL_DIR, 'assets', 'baseline.json');
+  if (fs.existsSync(jsonPath)) {
+    try {
+      const bj = JSON.parse(fs.readFileSync(jsonPath, 'utf8'));
+      if (Number.isInteger(bj?.ttl_days) && bj.ttl_days > 0) ttlDays = bj.ttl_days;
+    } catch {
+      // Schema error is reported by Check 13.
+    }
+  }
   const ageDays = Math.floor((Date.now() - parsed) / 86_400_000);
-  if (ageDays > 90) {
-    rep.warn(`platform-baseline.md last_verified=${m[1]} is ${ageDays} days old (> 90d TTL); refresh volatile tags/prices`);
+  if (ageDays < -1) {
+    rep.error(`platform-baseline.md last_verified=${date} is in the future (${ageDays}d)`);
+  } else if (ageDays > ttlDays) {
+    rep.warn(`platform-baseline.md last_verified=${date} is ${ageDays} days old (> ${ttlDays}d TTL); refresh volatile tags/prices`);
   } else {
-    rep.note(`last_verified=${m[1]} (${ageDays}d old, TTL=90d)`);
+    rep.note(`last_verified=${date} (${Math.max(0, ageDays)}d old, TTL=${ttlDays}d)`);
   }
 }
 
@@ -894,36 +1365,288 @@ function checkGhSkillPublish(rep, skipGh) {
     rep.skip('Skipped via --skip-gh');
     return;
   }
-  try {
-    execFileSync('gh', ['skill', '--help'], {
-      cwd: ROOT,
-      encoding: 'utf8',
-      stdio: 'pipe',
-      shell: false,
-    });
-  } catch {
+
+  const helpRes = spawnSync('gh', ['skill', '--help'], {
+    cwd: ROOT,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+    shell: false,
+    timeout: 30_000,
+  });
+  if (helpRes.error || helpRes.status !== 0) {
     rep.skip('gh CLI or "gh skill" subcommand unavailable on this host');
     return;
   }
 
-  try {
-    const out = execFileSync('gh', ['skill', 'publish', '--dry-run'], {
-      cwd: ROOT,
-      encoding: 'utf8',
-      stdio: 'pipe',
-      shell: false,
-    });
-    const firstLine = (out || '').trim().split('\n')[0] || 'dry-run passed';
-    rep.note(firstLine);
-  } catch (err) {
-    const combined = `${err.stdout || ''}\n${err.stderr || ''}`.trim();
-    const noRemote = /not a git repository|no git remote|could not determine.*repository|authentication|not logged/i.test(combined);
-    if (noRemote) {
-      rep.warn(`gh skill publish --dry-run skipped/unconfigured: ${combined.split('\n')[0]}`);
-    } else {
-      rep.error(`gh skill publish --dry-run failed: ${combined.split('\n').slice(0, 3).join(' | ')}`);
+  const pubRes = spawnSync('gh', ['skill', 'publish', '--dry-run'], {
+    cwd: ROOT,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+    shell: false,
+    timeout: 30_000,
+  });
+
+  if (pubRes.error && pubRes.error.code === 'ETIMEDOUT') {
+    rep.warn('gh skill publish --dry-run timed out after 30s');
+    return;
+  }
+
+  const combined = `${pubRes.stdout || ''}\n${pubRes.stderr || ''}`.trim();
+  const lines = combined
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+
+  if (pubRes.status === 0) {
+    const cleanLine = (l) => l.replace(/\s+/g, ' ').trim();
+    const isAdvisory = (l) => /tag protection|ruleset|immutab|advisory|warning/i.test(l);
+    const nonAdv = lines.map(cleanLine).filter((l) => l && !isAdvisory(l));
+    const advisories = lines.map(cleanLine).filter((l) => l && isAdvisory(l));
+    rep.note(nonAdv[0] || 'dry-run passed');
+    // Surface tag-protection ruleset or other advisories honestly instead of hiding them.
+    for (const adv of advisories) {
+      rep.note(`[NOTE] ${adv}`);
+    }
+    return;
+  }
+
+  const noRemote = /not a git repository|no git remote|could not determine.*repository|authentication|not logged/i.test(combined);
+  if (noRemote) {
+    rep.warn(`gh skill publish --dry-run skipped/unconfigured: ${lines[0] || 'unconfigured'}`);
+  } else {
+    rep.error(`gh skill publish --dry-run failed: ${lines.slice(0, 3).join(' | ')}`);
+  }
+}
+
+function checkSvgAssets(rep) {
+  rep.start(12, 'SVG XML well-formedness & GitHub Camo safety (docs/assets/*.svg)');
+  const assetsDir = path.join(ROOT, 'docs', 'assets');
+  if (!fs.existsSync(assetsDir)) {
+    rep.error('Missing docs/assets/ directory');
+    return;
+  }
+  const svgFiles = fs
+    .readdirSync(assetsDir)
+    .filter((name) => name.toLowerCase().endsWith('.svg'))
+    .sort()
+    .map((name) => path.join(assetsDir, name));
+
+  if (svgFiles.length === 0) {
+    rep.error('No *.svg files found under docs/assets/');
+    return;
+  }
+
+  for (const abs of svgFiles) {
+    const text = fs.readFileSync(abs, 'utf8');
+    validateSvgWellFormedAndSafe(text, relPosix(abs), rep);
+  }
+  rep.note(`${svgFiles.length} SVG assets verified (strict XML, 0 gradients/filters/scripts/external URLs)`);
+}
+
+function checkBaselineAndEvalsSchema(rep) {
+  rep.start(13, 'assets/baseline.json & evals/*.json schema integrity');
+
+  // 1) skills/ci-craft/assets/baseline.json
+  const baselineJsonPath = path.join(SKILL_DIR, 'assets', 'baseline.json');
+  if (!fs.existsSync(baselineJsonPath)) {
+    rep.error(`Missing ${relPosix(baselineJsonPath)}`);
+  } else {
+    let b;
+    try {
+      b = JSON.parse(fs.readFileSync(baselineJsonPath, 'utf8'));
+    } catch (err) {
+      rep.error(`Invalid JSON in ${relPosix(baselineJsonPath)}: ${err.message}`);
+      b = null;
+    }
+    if (b !== null) {
+      if (!b || typeof b !== 'object' || Array.isArray(b)) {
+        rep.error('assets/baseline.json root must be a JSON object');
+      } else {
+        if (b.schema_version !== 1) {
+          rep.error(`assets/baseline.json schema_version must be 1 (got ${JSON.stringify(b.schema_version)})`);
+        }
+        if (typeof b.last_verified !== 'string' || !ISO_DATE_RE.test(b.last_verified) || Number.isNaN(Date.parse(`${b.last_verified}T00:00:00Z`))) {
+          rep.error(`assets/baseline.json last_verified must be valid YYYY-MM-DD (got ${JSON.stringify(b.last_verified)})`);
+        } else {
+          const mdInfo = readPlatformBaselineDate();
+          if (mdInfo.date && mdInfo.date !== b.last_verified) {
+            rep.error(`last_verified drift: assets/baseline.json (${b.last_verified}) !== references/platform-baseline.md (${mdInfo.date})`);
+          }
+        }
+        if (!Number.isInteger(b.ttl_days) || b.ttl_days <= 0) {
+          rep.error(`assets/baseline.json ttl_days must be a positive integer (got ${JSON.stringify(b.ttl_days)})`);
+        }
+        if (!b.actions || typeof b.actions !== 'object' || Array.isArray(b.actions)) {
+          rep.error('assets/baseline.json must contain an "actions" object');
+        } else {
+          for (const [actKey, entry] of Object.entries(b.actions)) {
+            if (entry && typeof entry === 'object' && typeof entry.sha === 'string') {
+              if (!SHA40_RE.test(entry.sha)) {
+                rep.error(`assets/baseline.json actions["${actKey}"].sha is not a 40-char hex SHA`);
+              } else if (actKey.includes('/')) {
+                const bound = `${actKey.toLowerCase()}@${entry.sha.toLowerCase()}`;
+                if (!ALLOWLISTED_ACTION_SHAS.has(bound)) {
+                  rep.error(`assets/baseline.json actions["${actKey}"] SHA "${bound}" is not in ALLOWLISTED_ACTION_SHAS`);
+                }
+              }
+            }
+          }
+        }
+        if (!b.gha_rates_usd_per_min || typeof b.gha_rates_usd_per_min !== 'object' || Array.isArray(b.gha_rates_usd_per_min)) {
+          rep.error('assets/baseline.json must contain a "gha_rates_usd_per_min" object');
+        }
+      }
     }
   }
+
+  // 2) evals/triggers.json (20 prompts: 10 positive, 5 borderline, 5 negative; 60/40 train/test)
+  const triggersPath = path.join(ROOT, 'evals', 'triggers.json');
+  let triggerSummary = 'missing';
+  if (!fs.existsSync(triggersPath)) {
+    rep.error('Missing evals/triggers.json');
+  } else {
+    let t;
+    try {
+      t = JSON.parse(fs.readFileSync(triggersPath, 'utf8'));
+    } catch (err) {
+      rep.error(`Invalid JSON in evals/triggers.json: ${err.message}`);
+      t = null;
+    }
+    if (t !== null) {
+      const list = Array.isArray(t?.prompts) ? t.prompts : (Array.isArray(t) ? t : null);
+      if (t && !Array.isArray(t) && t.schema_version !== 1) {
+        rep.error(`evals/triggers.json schema_version must be 1 (got ${JSON.stringify(t.schema_version)})`);
+      }
+      if (!list) {
+        rep.error('evals/triggers.json must contain a "prompts" array');
+      } else {
+        if (list.length !== 20) {
+          rep.error(`evals/triggers.json must contain exactly 20 prompts (got ${list.length})`);
+        }
+        const bucketCounts = { positive: 0, borderline: 0, negative: 0 };
+        const splitCounts = { train: 0, test: 0 };
+        const seenIds = new Set();
+        for (let i = 0; i < list.length; i += 1) {
+          const item = list[i];
+          if (!item || typeof item !== 'object') {
+            rep.error(`evals/triggers.json prompts[${i}] must be an object`);
+            continue;
+          }
+          const q = typeof item.query === 'string' ? item.query : item.prompt;
+          if (typeof q !== 'string' || q.trim().length < 10) {
+            rep.error(`evals/triggers.json prompts[${i}] missing non-empty query/prompt`);
+          }
+          if (typeof item.should_trigger !== 'boolean') {
+            rep.error(`evals/triggers.json prompts[${i}] should_trigger must be boolean`);
+          }
+          if (!Object.hasOwn(bucketCounts, item.bucket)) {
+            rep.error(`evals/triggers.json prompts[${i}] invalid bucket "${item.bucket}"`);
+          } else {
+            bucketCounts[item.bucket] += 1;
+          }
+          if (!Object.hasOwn(splitCounts, item.split)) {
+            rep.error(`evals/triggers.json prompts[${i}] invalid split "${item.split}" (expected train|test)`);
+          } else {
+            splitCounts[item.split] += 1;
+          }
+          if (item.id !== undefined) {
+            if (seenIds.has(item.id)) rep.error(`evals/triggers.json duplicate id "${item.id}"`);
+            seenIds.add(item.id);
+          }
+        }
+        if (bucketCounts.positive !== 10 || bucketCounts.borderline !== 5 || bucketCounts.negative !== 5) {
+          rep.error(
+            `evals/triggers.json buckets must be 10 positive / 5 borderline / 5 negative (got ${bucketCounts.positive}/${bucketCounts.borderline}/${bucketCounts.negative})`,
+          );
+        }
+        if (splitCounts.train !== 12 || splitCounts.test !== 8) {
+          rep.error(`evals/triggers.json split must be 12 train / 8 test (60/40); got ${splitCounts.train}/${splitCounts.test}`);
+        }
+        triggerSummary = `${list.length} prompts (${bucketCounts.positive}+/${bucketCounts.borderline}~/${bucketCounts.negative}-, ${splitCounts.train}/${splitCounts.test} split)`;
+      }
+    }
+  }
+
+  // 3) evals/evals.json (8 paired A/B tasks with concrete assertions)
+  const evalsPath = path.join(ROOT, 'evals', 'evals.json');
+  let evalSummary = 'missing';
+  if (!fs.existsSync(evalsPath)) {
+    rep.error('Missing evals/evals.json');
+  } else {
+    let e;
+    try {
+      e = JSON.parse(fs.readFileSync(evalsPath, 'utf8'));
+    } catch (err) {
+      rep.error(`Invalid JSON in evals/evals.json: ${err.message}`);
+      e = null;
+    }
+    if (e !== null) {
+      if (!e || typeof e !== 'object' || Array.isArray(e)) {
+        rep.error('evals/evals.json root must be a JSON object');
+      } else {
+        if (e.schema_version !== 1) {
+          rep.error(`evals/evals.json schema_version must be 1 (got ${JSON.stringify(e.schema_version)})`);
+        }
+        if (e.skill_name !== SKILL_NAME) {
+          rep.error(`evals/evals.json skill_name must be "${SKILL_NAME}" (got ${JSON.stringify(e.skill_name)})`);
+        }
+        if (!Array.isArray(e.evals)) {
+          rep.error('evals/evals.json must contain an "evals" array');
+        } else {
+          if (e.evals.length !== 8) {
+            rep.error(`evals/evals.json must contain exactly 8 tasks (got ${e.evals.length})`);
+          }
+          const foundNames = new Set();
+          let totalAssertions = 0;
+          for (let i = 0; i < e.evals.length; i += 1) {
+            const task = e.evals[i];
+            if (!task || typeof task !== 'object') {
+              rep.error(`evals/evals.json evals[${i}] must be an object`);
+              continue;
+            }
+            if (typeof task.name !== 'string' || !task.name.trim()) {
+              rep.error(`evals/evals.json evals[${i}] missing name`);
+            } else {
+              foundNames.add(task.name);
+            }
+            if (typeof task.prompt !== 'string' || task.prompt.trim().length < 15) {
+              rep.error(`evals/evals.json evals[${i}] missing non-empty prompt`);
+            }
+            if (typeof task.expected_output !== 'string' || task.expected_output.trim().length < 15) {
+              rep.error(`evals/evals.json evals[${i}] missing expected_output`);
+            }
+            const assertions = Array.isArray(task.expectations) ? task.expectations : task.assertions;
+            if (!Array.isArray(assertions) || assertions.length === 0) {
+              rep.error(`evals/evals.json evals[${i}] ("${task.name}") must have non-empty expectations/assertions`);
+            } else {
+              for (const a of assertions) {
+                if (typeof a !== 'string' || a.trim().length < 5) {
+                  rep.error(`evals/evals.json evals[${i}] ("${task.name}") has invalid expectation entry`);
+                }
+              }
+              totalAssertions += assertions.length;
+            }
+            // Verify any referenced repo files exist with exact case.
+            if (Array.isArray(task.files)) {
+              for (const rf of task.files) {
+                if (typeof rf !== 'string' || !existsExactCase(path.resolve(ROOT, rf), ROOT)) {
+                  rep.error(`evals/evals.json evals[${i}] ("${task.name}") references missing file "${rf}"`);
+                }
+              }
+            }
+          }
+          for (const reqName of EXPECTED_EVAL_NAMES) {
+            if (!foundNames.has(reqName)) {
+              rep.error(`evals/evals.json missing required task "${reqName}"`);
+            }
+          }
+          evalSummary = `${e.evals.length} tasks (${totalAssertions} expectations)`;
+        }
+      }
+    }
+  }
+
+  rep.note(`baseline.json synced; triggers: ${triggerSummary}; evals: ${evalSummary}`);
 }
 
 function printBudgetTable(rows) {
@@ -962,6 +1685,11 @@ function main() {
     process.exit(0);
   }
 
+  if (values.format !== 'text' && values.format !== 'json') {
+    console.error(`Invalid --format "${values.format}" (expected "text" or "json")`);
+    process.exit(1);
+  }
+
   const rep = createReporter();
   checkFrontmatter(rep);
   checkSkillTreePurity(rep);
@@ -974,6 +1702,8 @@ function main() {
   checkLicenses(rep);
   checkFreshness(rep);
   checkGhSkillPublish(rep, values['skip-gh']);
+  checkSvgAssets(rep);
+  checkBaselineAndEvalsSchema(rep);
 
   const checks = rep.getChecks();
   const failed = rep.hasFailures();

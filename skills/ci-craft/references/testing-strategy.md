@@ -1,130 +1,83 @@
-# Testing Strategy & Flaky-Test Lifecycle
+# Testing Strategy & Flaky Lifecycle
 
-Rules for sizing, shaping, tiering, sharding, and stabilizing tests.
-Load for `Bootstrap`, `Retrofit Tests`, or `Stabilize Flakiness`.
+Load for `Bootstrap`, `Retrofit Tests`, `Stabilize Flakiness`.
 
-## 1. Test Size vs. Test Scope
+## 1. Size & Shape Selection
 
-CI schedules by **Size** (isolation), not **Scope** (*SWE at Google*, Ch. 11, 2020):
+Schedule by **Size** (isolation): **S** 1-proc RAM (`1-50ms`),
+**M** 1-host `tmpfs` (`50ms-2s`), **L** multi-host (`3-30s+`).
+Docker in a "unit" test is **M**. Keep tests hermetic.
 
-| Size | Boundary | Allowed Resources | Time |
-|---|---|---|---|
-| Small | 1 process | RAM; no net, DB, sleep | 1-50ms |
-| Medium | 1 machine | `localhost`, `tmpfs` DB, stubs | 50ms-2s |
-| Large | Multi-host | Deployed stack, live E2E | 3-30s+ |
+|Archetype|Shape|Primary|Tip|
+|-|-|-|-|
+|Lib / CLI|Pyramid|S unit + fuzz|Smoke|
+|Web UI / SPA|Trophy|Types + comp. int.|3-10 E2E|
+|API / service|Honeycomb|M isolated int.|1-5 canary|
+|Legacy (`C2`)|Char. Funnel|Seam tests on edits|Smoke|
+|Data / ETL|Contract|Schema + fixtures|Nightly|
+|IaC / CI|Static|`actionlint`/`zizmor`|Dry-run|
 
-- **Scope:** Unit, Integration, Contract, E2E (~80/15/5 guide).
-- A "unit" test launching Docker is still **Medium**.
-- **Hermeticity:** own setup/teardown; zero shared ambient state.
+## 2. Anti-Coverage-Theater & Ephemeral Deps
 
-## 2. Architecture -> Test Shape
+- **Global line `%` is diagnostic only** (never a merge gate).
+- **Advisory diff cov:** `60%` ok, `75%` good, `90%` high.
+- **Diff mutation:** changed covered lines only
+  (Stryker, `cargo-mutants`, `mutmut`, PIT).
+- **Skip:** getters/DTOs, 1:1 mock-mirroring, browser math,
+  unread snapshots.
+- **Real engines:** never swap SQLite for Postgres; stub only
+  3rd-party HTTP (MSW/WireMock) + fake clock/RNG/tmpdir.
+- **DB reset (fast->slow):** `ROLLBACK` savepoints (`<1ms`) ->
+  per-worker DB/schema -> `CREATE DATABASE ... TEMPLATE` ->
+  `TRUNCATE CASCADE` -> avoid re-migrate per class.
 
-Match dominant layer to defect risk, not dogma (Fowler, 2021):
+## 3. Four Feedback Tiers
 
-| Archetype | Shape | Primary Layer | Tip |
-|---|---|---|---|
-| Lib / parser / CLI | Pyramid | Small unit + property/fuzz | Install smoke |
-| Rich web UI / SPA | Trophy | Types/lint + component int. | 3-10 E2E |
-| Microservice / API | Honeycomb | Medium isolated service int. | 1-5 canaries |
-| Legacy (`C2`) | Char. Funnel | Black-box seams on edits | Smoke list |
-| Data / ETL | Contract | Schema + synthetic fixtures | Nightly QA |
-| IaC / workflows | Static Funnel | `actionlint`, `zizmor` | Dry-run |
+|Tier|Trigger|`p50`/`p95`|Policy|
+|-|-|-|-|
+|0 Local|pre-push|`<10s`/`<30s`|Lint + S (`>60s` -> `--no-verify`)|
+|1 PR|`pull_request`|`<5m`/`<10m`|Affected S+M; cancel; fork RO cache|
+|2 Merge|`merge_group`|`<15m`/`<20m`|Full suite; never cancel; writes cache|
+|3 Nightly|`cron`/tag|`30-90m`|Matrix, soak, `cache-mode: none`|
 
-- **Pyramid** (Cohn/Vocke): wide fast base; thin UI top.
-- **Trophy** (Dodds): static base + user-facing integration bulk.
-- **Honeycomb** (Spotify): isolate each service; avoid live swamps.
-- **Characterization** (Feathers): lock behavior *before* refactoring.
+## 4. Sharding, Intra-Job Timing & TIA
 
-## 3. Anti-Coverage-Theater
+- `<3m`: vertical only. `2-4` uniform: static `--shard`.
+- `4-12`: timing **LPT** (`<= 4/3 - 1/(3m)`); never beats
+  straggler `max(p_j)`. `8+` noisy/E2E: dynamic queue
+  (`Shopify/ci-queue`, `abq`, Knapsack Pro, `bktest`).
+- **Intra-job (`O2->O3`):** parse JUnit/CTRF/Playwright JSON:
+  `node <dir>/scripts/analyze-tests.mjs --input <file|-> [--parser auto|junit|ctrf|playwright] [--shards N]`
+  Pass `tasks_csv` to `calc-breakeven.mjs split --tasks`.
+- **TIA escape rules:** pair PR selection w/ full `merge_group`/
+  `main`; force full run on lockfiles, workflows, Dockerfiles,
+  migrations, schemas, edited/failed tests; **fail open** on
+  missing/corrupt timing cache; require `if: always()` gate.
 
-**Goodhart's Law:** coverage stops measuring quality once targeted.
+## 5. Flaky Lifecycle & Binomial Power
 
-- **Global line `%` is diagnostic-only.** Inozemtseva & Holmes
-  (ICSE 2014): size-controlled correlation w/ fault detection is weak
-  to moderate. Find zero-coverage risks; never mandate global `%`.
-- **Advisory diff coverage.** Ivankovic et al. (Google, ESEC/FSE 2019):
-  review patch coverage (`60%` ok, `75%` good, `90%` high; ~80-85% med).
-- **Diff-scoped mutation sampling.** Petrovic & Ivankovic (ICSE SEIP
-  2018): mutate covered changed lines only, skip arid boilerplate
-  (Stryker, `cargo-mutants`, `mutmut`, PIT). High-risk PRs or nightly.
+Luo et al. (FSE 2014): **`~46%` (`74/161`)** = Async Wait.
+Naive `5-10x` misses low-rate flakes (`1 - (1 - p)^N`):
 
-### When NOT to Add Tests
-- Trivial getters/setters, DTOs, or compiler-enforced types.
-- 1:1 mock-mirroring (`toHaveBeenCalled()` masking SQL bugs).
-- Combinatorial math via HTTP/browser instead of 2ms Small tests.
-- Giant brittle snapshots no reviewer reads.
-- Internal contracts inside one shared compiler graph.
+|`p`|`N=5`|`N=10`|`N=20`|`80%` `N`|`95%` `N`|
+|-:|-:|-:|-:|-:|-:|
+|`2%`|`9.6%`|`18.3%`|`33.2%`|`80`|`149`|
+|`5%`|`22.6%`|`40.1%`|`64.2%`|`32`|`59`|
+|`10%`|`41.0%`|`65.1%`|`87.8%`|`16`|`29`|
 
-## 4. Real Ephemeral Dependencies
+1. **Stress:** `cargo nextest run --stress-count N`,
+   `pytest --count=20`, `go test -count=20 -shuffle=on -race`,
+   Playwright `--repeat-each=20` (`--trace=on-first-retry`).
+2. **Fix root cause:** deterministic clocks/events; **never**
+   `sleep()`, raised timeouts, deleted tests, weak asserts.
+3. **Retries:** native test-level only. **`nick-fields/retry`
+   is infra-only** (`npm ci`, `docker pull`).
+4. **Quarantine:** owner + ticket + **`14-30d` TTL**.
+5. **Gate:** **block history prioritization if flake `>= 2%`**
+   (`< 2%` allows; matches `[flaky]` floor).
 
-| Dependency | Prefer | Reject |
-|---|---|---|
-| Pure in-memory | Real collaborator | Mocking local helpers |
-| Clock / RNG / fs | Injected fake + tmpdir | `sleep()`, fixed `/tmp` |
-| DB / cache | Real engine in `tmpfs` | SQLite for Postgres |
-| 3rd-party HTTP | Wire stub (MSW/WireMock) | Live internet in PRs |
-| Browser UI | Headless browser mode | Giant JSDOM polyfills |
+## 6. Companions
 
-Never swap SQLite for Postgres (hides JSONB, locks, constraints, TX).
-
-**DB reset order (fast -> slow):**
-1. `BEGIN`/`ROLLBACK` + savepoints (`<1ms`)
-2. Per-worker DB/schema (`PYTEST_XDIST_WORKER`, `TEST_ENV_NUMBER`)
-3. `CREATE DATABASE ... TEMPLATE` (`10-50ms`)
-4. `TRUNCATE ... CASCADE` (`ACCESS EXCLUSIVE` lock)
-5. Re-migrating or new container per class (**avoid**).
-
-## 5. Four Feedback Tiers
-
-| Tier | Trigger | `p50` / `p95` | Checks & Policy |
-|---|---|---|---|
-| 0: Local | Save / commit | `<10s` / `<30s` | Format, lint, touched Small |
-| 1: PR | `pull_request` | `<5m` / `<10m` | Affected S+M; cancel PRs |
-| 2: Merge | `merge_group`/`main` | `<10-15m` / `<20m` | Full S+M+E2E; never cancel |
-| 3: Nightly | `cron` / tag | `30-90m` | Matrix, soak, cold build |
-
-- Hooks `>60s` train `--no-verify`; keep Tier 0 fast or optional.
-- Tier 1 forks: read-only cache. Tier 2: writes warm cache & timings.
-- Tier 3 includes **cold-cache build** (`cache-mode: none`).
-- **Bootstrap (`C0/C1`, `P0`):** start with Tier 1 only (`<2-3m`).
-
-## 6. Sharding Spectrum & TIA
-
-- **`<3m`:** vertical parallelism only (avoid setup + rounding tax).
-- **`2-4` uniform:** static `--shard` / `--partition` (count/hash).
-- **`4-12` zero-infra:** timing **LPT** (sort desc, assign lightest).
-  Graham (1969): `C_max^LPT / C_max* <= 4/3 - 1/(3m)`.
-  Straggler wall: never beats `max(p_j)` -- split per test first.
-- **`8+` noisy / E2E:** dynamic queue (`ci-queue`, `abq`, Knapsack Pro,
-  `bktest`, Currents.dev) absorbs boot stagger (`30-120s`) & retries.
-
-### TIA Escape-Rate Rule
-1. **Always pair selective PR tests w/ full `merge_group`/`main` suite.**
-2. Force full run on lockfiles, `.github/workflows/**`, Dockerfiles,
-   migrations, shared schemas, and new/edited/failed tests.
-3. **Fail open** if `.testmondata` or timing cache is missing/corrupt.
-4. Require only an `if: always()` aggregator gate job.
-
-## 7. Flaky-Test Lifecycle & Quarantine
-
-Luo et al. (**FSE 2014**): **45%** (`74/161`) = **Async Wait**, then
-Concurrency & Order Dep. Google TAP (Micco, 2016): ~1.5% runs, ~16% tests.
-
-1. **Reproduce:** `--repeat-each=5` / `-count=5` + `--order random`.
-2. **Fix root cause:** deterministic clocks, events, isolated state.
-   **NEVER** blind `sleep()`, raised timeouts, deleted tests, or weak asserts.
-3. **Retries:** **native test-level** (~0.2% waste, tags culprit).
-   **`nick-fields/retry` is infra-only** (`npm ci`, `docker pull`);
-   wrapping tests wastes 100% compute and hides which test flaked.
-4. **Quarantine TTL:** **owner + ticket + `14-30d` expiry**.
-   Re-enable or escalate at expiry; forbid permanent graveyards.
-5. **Hard gate:** **never run history-based prioritization while flake
-   rate > 2%** (poisons failure-history rankers).
-
-## 8. Companion Boundaries
-
-Defer inner-loop authoring & framework syntax:
-- TDD / debugging: `obra/superpowers`, `mattpocock/skills`.
-- Browser / Vitest APIs: `playwright-cli`, `currents-dev`, `antfu/skills`.
-- Monorepo DSLs: `vercel/turborepo`, `nrwl/nx-ai-agents-config`.
-- Deep threat modeling: `getsentry/skills`.
+Defer authoring: TDD (`obra/superpowers`, `mattpocock/skills`),
+Playwright/Vitest (`playwright-cli`, `antfu/skills`), monorepo
+DSLs (`turborepo`, `nx-ai-agents-config`), threat modeling.

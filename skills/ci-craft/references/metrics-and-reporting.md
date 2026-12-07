@@ -1,83 +1,38 @@
-# Metrics, Provenance & Audit Reporting
+# Metrics, Provenance & Reporting
 
-Hierarchy, provenance labels, statistics, and audit template.
-Load when writing baseline or post-change reports.
+*Canonical provenance labels, stats gate, and report template.*
 
-## 1. Four-Tier Metrics Hierarchy
+## 1. Six Provenance Labels
 
-| Tier | Metric | Definition / Formula | Guardrail |
-|---|---|---|---|
-| T1 | Wall `p50`/`p95` | `max(completed) - min(started)` | Full Tier 2 gate |
-| T1 | Critical path | Per-attempt interval union | Off-path = 0s |
-| T1 | Queue wait | `max(0, started - created)` | Cap vs slow code |
-| T1 | Setup ratio | `(checkout+setup+cache+install)/job` | Shard `K`x cost |
-| T1 | Cache delta | `T_res+T_warm+T_save` vs `T_cold` | 10 GB quota |
-| T1 | Rounding tax | Per `billing_model` (below) | Micro-job split |
-| T1 | Cost / *success* | `sum(billed_min*rate)/n_success` | Incl. retries |
-| T2 | TTFF | `min(fail_end) - run.created` | Lint first |
-| T2 | PR latency | Push -> last required check | Cancel restarts |
-| T2 | Skipped ratio | `skipped_jobs / total_jobs` | Recall guard |
-| T2 | Selection P/R | Precision/recall vs full suite | Config bypass |
-| T2 | APFD | `1 - sum(TF_i)/(n*m) + 1/(2*n)` | **Flaky bias!** |
-| T3 | 1st-try flake | Fail->pass same SHA (`filter=all`) | Final green hides |
-| T3 | Retry tax | `count(attempt>1)/total` + min | Masks races |
-| T3 | Escape rate | Post-merge fails / merged PRs | Anti-skip guard |
-| T3 | Quarantine age | Count + `median(today - date)` | `14-30d` TTL |
-| T4 | DORA 5 | Throughput (3) + Instability (2) | **30-180d ext.** |
+Tag every number. Override via `--provenance <label>` on
+`calc-breakeven.mjs bench`, `analyze-tests.mjs`, and `profile-ci.mjs --input -`:
 
-- **`billing_model`:** GHA `whole-minute-ceil` (`ceil(d/60)*60 - d`),
-  GitLab `per-second` (no rounding), or `flat-concurrency`.
-- **APFD flaky bias:** history rankers promote flaky tests to #1;
-  gate prioritization on flake rate `<= 2%`.
+|Label|Source|Permitted Claim|
+|-|-|-|
+|`Measured-Local`|Local (`W>=2, N>=7`)|Local only; not cloud CI|
+|`Measured-CI-Live`|Live `gh`/`glab` runs|Real `p50`/`p95`, retries|
+|`Replayed-Trace-Fixture`|`--input` JSON default|Script math (**flag synth.**)|
+|`Static-Lint`|Tier A/B/C scanner|Syntax & security findings|
+|`Projected-Model`|Amdahl/LPT/rate math|Pre-merge estimate|
+|`Longitudinal-External`|DORA 5, SPACE, DevEx|Hypothesized `30-180d` link|
 
-### Tier 4 Delivery Lenses (Longitudinal `30-180d`)
-- **DORA 5-metric, 2-factor model** (`dora.dev`, 2024-2026):
-  - *Throughput:* `Deployment frequency`, `Change lead time`,
-    `Failed deployment recovery time`.
-  - *Instability:* `Change fail rate`, `Deployment rework rate`
-    (added Oct 2024).
-  - Sept 2025 retired 4-tier labels (*Elite/High/Medium/Low*) for
-    **7 team archetypes**; Apr 2026 Quick Check added rework rate;
-    Sept 2026 paused annual broad survey (5 metrics remain active).
-- **SPACE** (Forsgren et al., 2021): 5 dims; pick `>=3`, survey+telemetry.
-- **DevEx** (Noda et al., 2023): feedback loops, cognitive load, flow.
-- **Rule:** never credit one CI PR with DORA/SPACE/DevEx gains.
+## 2. Metrics, Bottlenecks & DORA 5
 
-## 2. Mandatory Six Provenance Labels
+- **Wall:** `max(completed) - min(started)` **per attempt**.
+- **Critical path:** per-attempt interval union (**busy-wall approx.**). Partial re-runs use highest `run_attempt`/job; `wasted_retry_min` = superseded attempts only.
+- **Cost / rounding:** `--dl-mb-per-sec` is **MB/s** (not Mbps). `whole-minute-ceil` (`waste_pct_of_billed` vs `exec`) vs GitLab `per-second`. Public repos (`/timing` `total_ms: 0`) -> `rate_basis: "private-list-equivalent"`.
+- **APFD:** **block history rankers if flake `>= 2%`** (`[flaky]` floor).
+- **`primary_bottleneck`:** `none | queue | retry | cache | exec | balanced`.
+- **DORA 5 + 7 archetypes (`30-180d`; never credit 1 PR):** *Throughput* (deploy freq., lead time, recovery) + *Instability* (change fail, deployment rework [Oct 2024]). Sept 2025: **7 team archetypes**; Apr 2026 Quick Check added rework; Sept 2026 paused broad survey. SPACE / DevEx.
 
-Tag every reported number with **one** label:
+## 3. Statistical Gate (No `mean +/- SD`)
 
-| Label | Source | Permitted Claim |
-|---|---|---|
-| `Measured-Local` | Local timing (`hrtime.bigint`) | Local only; not cloud CI |
-| `Measured-CI-Live` | CI API (`gh`/`glab`) live runs | Real `p50`/`p95`, retries, USD |
-| `Replayed-Trace-Fixture` | JSON trace (`--input`) | Script math (**note synthetic**) |
-| `Static-Lint` | `actionlint`/`zizmor`/scanner | Syntax & security findings |
-| `Projected-Model` | Amdahl/LPT/cache/rate math | Pre-merge estimate |
-| `Longitudinal-External` | DORA 5, SPACE, DevEx, prod | Hypothesized `30-180d` link |
+1. **Stratify:** `event`, `branch`, `conclusion`, `runner_labels` (cache hit = `heuristic`).
+2. **Samples:** warmup **`W >= 2`**, interleaved local **`N >= 7`**; CI **`N >= 20-30`**.
+3. **Flags:** `N<10` `low_sample_warning`; `N<5` `INCONCLUSIVE_LOW_N`; `N<20` **`p95_unreliable: true`** (R-7 approaches `max`).
+4. **Win (`N >= 5`, both):** MW-U **`p < 0.05`** (`exact-dp` untied `n<=20`, `exact-dp-tied` small tied, `normal-tie-corrected` fallback) **AND** **`|delta_p50| > max(10%, 2*MAD_before)`**. Report `iqr_separated` diagnostically.
 
-## 3. Statistical Comparison Protocol
-
-Times are right-skewed (Georges OOPSLA 2007; Maricq OSDI 2018).
-Never report bare `mean +/- SD`.
-
-1. **Stratify:** `event`, `branch`, `conclusion`, `runner_labels`
-   (exclude fast fails from passing `p50`; null-guard skipped times).
-   Live cache hit/miss from REST metadata is **`heuristic`**.
-2. **Warmup:** discard **`W >= 1-2`** unrecorded runs locally.
-3. **Samples:**
-   - Local interleaved **A/B** (`A,B,A,B`): **`N >= 7`** (`5` low-power).
-   - Live CI: **`N >= 20-30`** (`30-50` ideal).
-   - **`N < 10`:** emit `low_sample_warning` (`N < 5`: `INCONCLUSIVE_LOW_N`).
-   - **`N < 20`:** R-7 `p95` approaches `max`; flag `p95_unreliable: true` (pair w/ `max`).
-4. **Report:** `p50`, `IQR` (`p75-p25`), `MAD`, `p95` (R-7), `N`.
-5. **Pass gate (BOTH required, `N >= 5`):**
-   - **Exact Mann-Whitney U:** **`p < 0.05`** (two-sided).
-   - **Noise floor:** **`|delta_p50| > max(10%, 2 * MAD_before)`**.
-   - Report `iqr_separated` as a corroborating diagnostic (not a hard blocker or
-     override; `N < 10` w/ separated IQR + noise pass but `p >= 0.05` -> `INCONCLUSIVE_LOW_N`).
-
-## 4. Before/After Audit Report Template
+## 4. Before/After Audit Template
 
 ```markdown
 ## CI Audit -- `<repo>` (`<YYYY-MM-DD>`)
@@ -87,21 +42,21 @@ Never report bare `mean +/- SD`.
 - **Verify:** `Tier <A|B|C>` (`<tools>` -- `<VERIFIED|PARTIAL>`)
 - **Slice:** `<event>`, `<branch>`, `<conclusion>`, `<runner_labels>`
 
-| Metric | Before (`N=`) | After (`N=`) | Delta | Provenance |
-|---|---:|---:|---:|---|
-| Critical-path `p50` (`IQR`) | `s` (`s`) | `s` (`s`) | `%` | `Measured-CI-Live` |
-| Critical-path `p95` (`N>=20`) | `s` | `s` | `%` | `Measured-CI-Live` |
-| 1st-attempt flake / retry | `%` | `%` | `pp` | `Measured-CI-Live` |
-| Billed min / success run | `m` | `m` | `%` | `Projected-Model` |
-| Est. USD / success run | `$` | `$` | `%` | `Projected-Model` |
-| Static findings (crit/high) | `n` | `n` | `n` | `Static-Lint` |
+|Metric|Before (`N=`)|After (`N=`)|Delta|Provenance|
+|-|---:|---:|---:|-|
+|Wall `p50` (per attempt)|`s`|`s`|`%`|`Measured-CI-Live`|
+|Critical-path `p50` (`IQR`, busy-wall)|`s` (`s`)|`s` (`s`)|`%`|`Measured-CI-Live`|
+|Critical-path `p95` (R-7, `N>=20`)|`s`|`s`|`%`|`Measured-CI-Live`|
+|1st-attempt flake / retry|`%`|`%`|`pp`|`Measured-CI-Live`|
+|Billed min / success run|`m`|`m`|`%`|`Measured-CI-Live \| Projected-Model`|
+|Est. USD / success run|`$`|`$`|`%`|`Projected-Model` (`<rate_basis>`)|
+|Static findings (crit/high)|`n`|`n`|`n`|`Static-Lint`|
 
-- **Stats:** MW-U `p=...` | IQR sep: `<y/n>` | Floor `max(10%,2*MAD)=...`
-- **Cost:** `billing_model: <whole-minute-ceil|per-second|flat-concurrency>`
-  @ `$<rate>/min` (`<runner_labels>`, `<date>`)
+- **Stats:** MW-U `p=...` (`<mw_method>`) | IQR sep: `<y/n>` | Floor `max(10%,2*MAD)=...`
+- **Cost:** `<billing_model>` @ `$<rate>/min` (`<rate_basis>`, `<runner_labels>`, `<date>`)
 
 ### Changes & Trade-Offs
-1. `<change>` -- Rev `Tier <1|2|3>` -- `<delta p50, USD/mo, flake>`
+1. `<change>` -- `R<1|2|3>` -- `<delta p50, USD/mo, flake>`
 
 ### Skipped / Unverified
 - `<e.g., Tier A tools missing; post-merge N>=20 pending>`

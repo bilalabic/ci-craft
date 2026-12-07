@@ -8,12 +8,16 @@
 *.json text eol=lf
 *.yml text eol=lf
 *.yaml text eol=lf
+*.svg text eol=lf
 *.sh text eol=lf
 *.txt text eol=lf
 .editorconfig text eol=lf
 .gitattributes text eol=lf
 .gitignore text eol=lf
 LICENSE text eol=lf
+
+# Collapse point-in-time research archive in GitHub diffs and language stats
+docs/research/** linguist-documentation
 
 *.png binary
 *.jpg binary

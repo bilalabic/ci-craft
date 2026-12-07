@@ -15,11 +15,14 @@ const __dirname = path.dirname(__filename);
 const ROOT = path.resolve(__dirname, '..');
 const SCRIPTS_DIR = path.join(ROOT, 'skills', 'ci-craft', 'scripts');
 const TRACES_DIR = path.join(__dirname, 'fixtures', 'traces');
+const REPORTS_DIR = path.join(__dirname, 'fixtures', 'reports');
 
 const AUDIT_SCRIPT = path.join(SCRIPTS_DIR, 'audit-ci.mjs');
 const PROFILE_SCRIPT = path.join(SCRIPTS_DIR, 'profile-ci.mjs');
 const CALC_SCRIPT = path.join(SCRIPTS_DIR, 'calc-breakeven.mjs');
+const ANALYZE_SCRIPT = path.join(SCRIPTS_DIR, 'analyze-tests.mjs');
 const STATS_MODULE = path.join(SCRIPTS_DIR, 'lib', 'stats.mjs');
+const BASELINE_MODULE = path.join(SCRIPTS_DIR, 'lib', 'baseline.mjs');
 
 function runCli(scriptPath, args = [], opts = {}) {
   try {
@@ -124,7 +127,41 @@ describe('lib/stats.mjs unit tests', async () => {
 
     const tiedPartial = stats.mannWhitneyU([1, 2, 2, 3, 4, 5], [2, 3, 4, 4, 5, 6]);
     assert.ok(tiedPartial.p_value >= 0 && tiedPartial.p_value <= 1);
-    assert.equal(tiedPartial.method, 'normal-tie-corrected');
+    assert.equal(tiedPartial.method, 'exact-dp-tied');
+
+    const tiedLarge = stats.mannWhitneyU(
+      [1, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+      [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 13],
+    );
+    assert.ok(tiedLarge.p_value >= 0 && tiedLarge.p_value <= 1);
+    assert.equal(tiedLarge.method, 'normal-tie-corrected');
+  });
+
+  it('P2-44: uses exact doubled-rank DP on small tied samples (avoids 2x anti-conservative normal p)', () => {
+    const withinTie = stats.mannWhitneyU([1, 1, 2, 3, 4], [10, 11, 12, 13, 14]);
+    assert.equal(withinTie.method, 'exact-dp-tied');
+    approx(withinTie.p_value, 2 / 252, 1e-5, 'exact two-sided tied p');
+
+    const allBlockTie = stats.mannWhitneyU([1, 1, 1, 1, 1], [5, 5, 5, 5, 5]);
+    assert.equal(allBlockTie.method, 'exact-dp-tied');
+    approx(allBlockTie.p_value, 2 / 252, 1e-5, 'exact block-tie p (not 0.003977)');
+
+    const identical = stats.mannWhitneyU([7, 7, 7, 7, 7], [7, 7, 7, 7, 7]);
+    assert.equal(identical.p_value, 1);
+  });
+
+  it('sanitizes Unicode bidi overrides, zero-width chars, OSC-ST hyperlinks, and 8-bit CSI', () => {
+    const hostile = '\u202eevil\u200b\x1b]8;;https://example.invalid\x1b\\link\x1b]8;;\x1b\\\x9b31mred';
+    assert.equal(stats.sanitizeIdentifier(hostile, 80), 'evillinkred');
+  });
+
+  it('lib/baseline.mjs loads assets/baseline.json with schema_version === 1', async () => {
+    const bl = await import(pathToFileURL(BASELINE_MODULE).href);
+    const data = bl.loadBaseline();
+    assert.ok(data && typeof data === 'object');
+    assert.equal(data.schema_version, 1);
+    assert.match(data.last_verified, /^\d{4}-\d{2}-\d{2}$/);
+    assert.ok(Number.isInteger(data.ttl_days) && data.ttl_days > 0);
   });
 
   it('merges overlapping DAG intervals and ignores invalid/skewed spans', () => {
@@ -515,11 +552,13 @@ describe('calc-breakeven.mjs CLI tests (R8 + split + bench)', () => {
     assert.ok(d.speedup_ratio > 2.5);
     assert.equal(d.verdict, 'IMPROVED');
 
-    const noisy = JSON.parse(runCli(CALC_SCRIPT, [
+    const noisyRes = runCli(CALC_SCRIPT, [
       'bench',
       '--before', '10.0,10.2,9.8,10.1,9.9,10.3,9.7',
       '--after', '9.9,10.1,9.8,10.0,9.8,10.2,9.6',
-    ]).stdout);
+    ]);
+    assert.equal(noisyRes.status, 0, noisyRes.stderr);
+    const noisy = JSON.parse(noisyRes.stdout);
     assert.equal(noisy.passes_practical_gate, false);
     assert.equal(noisy.verdict, 'NO_SIGNIFICANT_CHANGE');
 
@@ -878,5 +917,822 @@ describe('QA security & bug regression tests (#51/#52)', () => {
     const selfSt = JSON.parse(selfRes.stdout).repo_state;
     assert.ok(!selfSt.flags.includes('flaky'), `self-dogfood emitted bare "flaky": ${JSON.stringify(selfSt.flags)}`);
     assert.notEqual(selfSt.routed_modes.primary, 'stabilize-flakiness');
+  });
+});
+
+describe('v1.1.0 profile-ci.mjs & calc-breakeven.mjs regressions (P1-18..20, P2-32..43)', async () => {
+  const prof = await import(pathToFileURL(PROFILE_SCRIPT).href);
+  const calc = await import(pathToFileURL(CALC_SCRIPT).href);
+
+  it('P1-18: billable.UBUNTU.total_ms === 0 sets rate_basis "private-list-equivalent" and warns', () => {
+    const out = prof.profileTrace(
+      {
+        schema_version: 1,
+        platform: 'gha',
+        runs: [
+          {
+            id: 47646495152,
+            name: 'CI',
+            workflow: 'ci.yml',
+            event: 'push',
+            head_branch: 'main',
+            conclusion: 'success',
+            run_attempt: 1,
+            created_at: '2026-12-06T11:56:49Z',
+            run_started_at: '2026-12-06T11:56:55Z',
+            updated_at: '2026-12-06T11:57:50Z',
+            timing: {
+              billable: {
+                UBUNTU: { total_ms: 0, jobs: 1, job_runs: [{ job_id: 101, duration_ms: 0 }] },
+              },
+            },
+            jobs: [
+              {
+                id: 101,
+                name: 'validate',
+                run_attempt: 1,
+                conclusion: 'success',
+                labels: ['ubuntu-24.04'],
+                created_at: '2026-12-06T11:56:49Z',
+                started_at: '2026-12-06T11:56:55Z',
+                completed_at: '2026-12-06T11:57:42Z',
+                steps: [],
+              },
+            ],
+          },
+        ],
+      },
+      { isLive: true },
+    );
+    assert.equal(out.rate_basis, 'private-list-equivalent');
+    assert.ok(Array.isArray(out.warnings) && out.warnings.length >= 1, 'expected public-repo $0 warning');
+    assert.match(out.warnings.join(' '), /total_ms=0|public|\$0/i);
+    const md = prof.formatMd(out);
+    assert.match(md, /private-list/i);
+  });
+
+  it('P1-19: partial re-run preserves passing attempt-1 jobs (billed_min=10, wasted_retry_min=3, build in slow_jobs)', () => {
+    const out = prof.profileTrace({
+      schema_version: 1,
+      platform: 'gha',
+      synthetic: true,
+      runs: [
+        {
+          id: 2001,
+          name: 'CI',
+          workflow: 'ci.yml',
+          event: 'pull_request',
+          head_branch: 'feat/partial',
+          conclusion: 'success',
+          run_attempt: 2,
+          created_at: '2026-12-01T10:00:00Z',
+          run_started_at: '2026-12-01T10:00:00Z',
+          updated_at: '2026-12-01T10:15:00Z',
+          jobs: [
+            {
+              id: 201,
+              name: 'lint',
+              run_attempt: 1,
+              conclusion: 'success',
+              labels: ['ubuntu-24.04'],
+              created_at: '2026-12-01T10:00:00Z',
+              started_at: '2026-12-01T10:00:00Z',
+              completed_at: '2026-12-01T10:02:00Z',
+              steps: [],
+            },
+            {
+              id: 202,
+              name: 'build',
+              run_attempt: 1,
+              conclusion: 'success',
+              labels: ['ubuntu-24.04'],
+              created_at: '2026-12-01T10:00:00Z',
+              started_at: '2026-12-01T10:00:00Z',
+              completed_at: '2026-12-01T10:05:00Z',
+              steps: [],
+            },
+            {
+              id: 203,
+              name: 'test',
+              run_attempt: 1,
+              conclusion: 'failure',
+              labels: ['ubuntu-24.04'],
+              created_at: '2026-12-01T10:05:00Z',
+              started_at: '2026-12-01T10:05:00Z',
+              completed_at: '2026-12-01T10:08:00Z',
+              steps: [],
+            },
+            {
+              id: 204,
+              name: 'test',
+              run_attempt: 2,
+              conclusion: 'success',
+              labels: ['ubuntu-24.04'],
+              created_at: '2026-12-01T10:12:00Z',
+              started_at: '2026-12-01T10:12:00Z',
+              completed_at: '2026-12-01T10:15:00Z',
+              steps: [],
+            },
+          ],
+        },
+      ],
+    });
+    assert.equal(out.billed_min, 10);
+    assert.equal(out.total_billed_min_incl_retries, 13);
+    assert.equal(out.retry_flake.wasted_retry_min, 3);
+    const jobNames = out.slow_jobs.map((j) => j.job ?? j.name);
+    assert.ok(jobNames.includes('build'), `expected "build" in slow_jobs: ${JSON.stringify(jobNames)}`);
+    assert.ok(jobNames.includes('lint'), `expected "lint" in slow_jobs: ${JSON.stringify(jobNames)}`);
+    assert.ok(jobNames.includes('test'), `expected "test" in slow_jobs: ${JSON.stringify(jobNames)}`);
+  });
+
+  it('P1-20: resolveGhaRate accurately prices macOS, GPU, ARM 96-core, word-bound xl, and mixed-case --rates', () => {
+    const warnings = [];
+    const mac16 = prof.resolveGhaRate(['macos-15-16-cores'], null, warnings);
+    assert.ok(mac16 >= 0.077, `macos-15-16-cores must use macOS rate, got ${mac16}`);
+    assert.notEqual(mac16, 0.042, 'must not fall through to Linux x64 16-core rate');
+
+    const macArm8 = prof.resolveGhaRate(['macos-15-arm64-8core'], null, warnings);
+    assert.ok(macArm8 >= 0.062, `macos-15-arm64-8core must use macOS rate, got ${macArm8}`);
+
+    assert.equal(prof.resolveGhaRate(['macos-15-xltest'], null, warnings), 0.062);
+
+    const gpu8 = prof.resolveGhaRate(['ubuntu-24.04-gpu-8core'], null, warnings);
+    assert.ok(gpu8 >= 0.052, `GPU runner must not fall through to CPU $0.022, got ${gpu8}`);
+    assert.ok(warnings.some((w) => /gpu/i.test(w)), `expected GPU warning in ${JSON.stringify(warnings)}`);
+
+    const arm96 = prof.resolveGhaRate(['ubuntu-24.04-arm-96core'], null, warnings);
+    assert.ok(arm96 >= 0.098, `ubuntu-24.04-arm-96core must not fall back to 2-core $0.005, got ${arm96}`);
+    assert.ok(
+      arm96 === 0.146 || warnings.some((w) => /arm64|96core/i.test(w)),
+      `expected 96c SKU rate or explicit warning, got ${arm96} / ${JSON.stringify(warnings)}`,
+    );
+    assert.equal(prof.resolveGhaRate(['self-hosted'], null, warnings), 0);
+    assert.equal(prof.resolveGhaRate(['ubuntu-slim'], null, warnings), 0.002);
+    assert.equal(prof.resolveGhaRate(['Ubuntu-Custom'], { 'Ubuntu-Custom': 0.099 }), 0.099);
+
+    withTempDir((tmp) => {
+      const mixedFile = path.join(tmp, 'rates.json');
+      fs.writeFileSync(mixedFile, JSON.stringify({ 'Ubuntu-24.04': 0.05 }), 'utf8');
+      const okRes = runCli(PROFILE_SCRIPT, [
+        '--input', path.join(TRACES_DIR, 'r5-rounding-tax.json'),
+        '--rates', mixedFile,
+      ]);
+      assert.equal(okRes.status, 0, okRes.stderr);
+      const d = JSON.parse(okRes.stdout);
+      assert.equal(d.rate_basis, 'custom');
+      approx(d.est_usd_per_successful_run, 0.3, 0.001, 'custom mixed-case rate');
+
+      const arrFile = path.join(tmp, 'bad-rates.json');
+      fs.writeFileSync(arrFile, '[]', 'utf8');
+      const badRes = runCli(PROFILE_SCRIPT, [
+        '--input', path.join(TRACES_DIR, 'r5-rounding-tax.json'),
+        '--rates', arrFile,
+      ]);
+      assert.equal(badRes.status, 1, 'JSON array --rates must be rejected');
+    });
+  });
+
+  it('NIT-01: resolveGhaRate prices standard windows-11-arm at $0.010 and explicit 2-core Windows ARM64 at $0.008', () => {
+    assert.equal(prof.resolveGhaRate(['windows-11-arm']), 0.01);
+    assert.equal(prof.resolveGhaRate(['windows-2025-arm64-2core']), 0.008);
+    assert.equal(prof.resolveGhaRate(['windows-11-arm-2core']), 0.008);
+    assert.equal(prof.resolveGhaRate(['windows-latest-arm64-2-cores']), 0.008);
+  });
+
+  it('P2-32/37/38: accepts .github/workflows/ prefix, --cache-limit-gb, and expands untrusted_fields', () => {
+    const wfRes = runCli(PROFILE_SCRIPT, [
+      '--input', path.join(TRACES_DIR, 'r1-parallel-dag.json'),
+      '--workflow', '.github/workflows/ci.yml',
+    ]);
+    assert.equal(wfRes.status, 0, wfRes.stderr);
+
+    const cacheRes = runCli(PROFILE_SCRIPT, [
+      '--input', path.join(TRACES_DIR, 'r6-cache-churn.json'),
+      '--cache-limit-gb', '20',
+    ]);
+    assert.equal(cacheRes.status, 0, cacheRes.stderr);
+    const cd = JSON.parse(cacheRes.stdout);
+    approx(cd.cache_quota.utilization_pct, 47.0, 0.2, 'utilization under 20 GiB limit');
+    assert.equal(cd.cache_quota.quota_warning, false);
+
+    for (const field of ['workflow', 'branch', 'job', 'step', 'id', 'event', 'conclusion']) {
+      assert.ok(cd.untrusted_fields.includes(field), `missing untrusted_fields "${field}"`);
+    }
+  });
+
+  it('P2-40/41/42/43: calc-breakeven --provenance, --dl-mb-per-sec, --merged-rate-usd, boundary rounding, zero p50', () => {
+    // --provenance on bench (valid + invalid rejection)
+    const provRes = runCli(CALC_SCRIPT, [
+      'bench',
+      '--before', '10,11,12,13,14',
+      '--after', '4,5,6,7,8',
+      '--provenance', 'Measured-CI-Live',
+    ]);
+    assert.equal(provRes.status, 0, provRes.stderr);
+    assert.equal(JSON.parse(provRes.stdout).provenance, 'Measured-CI-Live');
+
+    const badProv = runCli(CALC_SCRIPT, [
+      'bench',
+      '--before', '10,11,12,13,14',
+      '--after', '4,5,6,7,8',
+      '--provenance', 'Invented-Label',
+    ]);
+    assert.equal(badProv.status, 1, 'invalid --provenance must exit 1');
+
+    // --dl-mb-per-sec / --ul-mb-per-sec canonical MB/s flags
+    const mbRes = runCli(CALC_SCRIPT, [
+      'cache',
+      '--size-mb', '180',
+      '--cold-sec', '30',
+      '--miss-rate', '0.25',
+      '--dl-mb-per-sec', '70',
+      '--ul-mb-per-sec', '70',
+      '--extract-sec', '3',
+      '--compress-sec', '4',
+      '--relink-sec', '3',
+      '--api-sec', '2',
+    ]);
+    assert.equal(mbRes.status, 0, mbRes.stderr);
+    const mb = JSON.parse(mbRes.stdout);
+    assert.equal(mb.units, 'MB/s');
+    approx(mb.expected_sec, 17.57, 0.05, 'expected_sec with --dl-mb-per-sec');
+    assert.equal(mb.recommendation, 'CACHE');
+
+    // Rounded boundary consistency: displayed delta_pct === -10 agrees with CACHE
+    const boundRes = runCli(CALC_SCRIPT, [
+      'cache', '--size-mb', '0', '--cold-sec', '100', '--miss-rate', '0', '--api-sec', '90.004',
+    ]);
+    assert.equal(boundRes.status, 0, boundRes.stderr);
+    const bound = JSON.parse(boundRes.stdout);
+    assert.equal(bound.delta_pct, -10);
+    assert.equal(bound.recommendation, 'CACHE');
+
+    // --merged-rate-usd on split + reject cross-subcommand flag leakage
+    const splitRes = runCli(CALC_SCRIPT, [
+      'split',
+      '--overhead-sec', '30',
+      '--tasks', '120,120,120,120',
+      '--shards', '4',
+      '--merged-cores', '8',
+      '--rate-usd', '0.006',
+      '--merged-rate-usd', '0.022',
+    ]);
+    assert.equal(splitRes.status, 0, splitRes.stderr);
+    const sp = JSON.parse(splitRes.stdout);
+    approx(sp.merged.est_usd, 0.066, 0.0005, 'merged 3 min * $0.022');
+    approx(sp.split.est_usd, 0.072, 0.0005, 'split 12 min * $0.006');
+
+    const leakRes = runCli(CALC_SCRIPT, ['cache', '--size-mb', '10', '--cold-sec', '10', '--shards', '2']);
+    assert.equal(leakRes.status, 1, 'cross-subcommand --shards on cache must fail');
+
+    // before.p50 === 0 -> delta_pct: null, speedup_ratio: null, md shows "n/a" (not "nullx")
+    const zero = calc.calcBench([0, 0, 0, 0, 0], [1, 1, 1, 1, 1]);
+    assert.equal(zero.speedup_ratio, null);
+    assert.equal(zero.delta_pct, null);
+    const zeroMd = calc.formatMd(zero);
+    assert.ok(!zeroMd.includes('nullx'), `markdown emitted nullx: ${zeroMd}`);
+    assert.match(zeroMd, /n\/a/);
+  });
+});
+
+describe('v1.1.0 audit-ci.mjs linter & workspace regressions (P1-21..30)', () => {
+  function auditYaml(relPath, content, mode = 'audit') {
+    return withTempDir((tmp) => {
+      const target = path.join(tmp, relPath);
+      fs.mkdirSync(path.dirname(target), { recursive: true });
+      fs.writeFileSync(target, content, 'utf8');
+      const res = runCli(AUDIT_SCRIPT, ['--root', tmp, '--mode', mode]);
+      assert.equal(res.status, 0, res.stderr);
+      return JSON.parse(res.stdout);
+    });
+  }
+
+  it('P1-21: GitLab flow-mapping default: { interruptible: true } and rules: [{ changes: [...] }] produce 0 FP', () => {
+    const d = auditYaml(
+      '.gitlab-ci.yml',
+      [
+        'default: { interruptible: true }',
+        'stages: [build, test]',
+        'build_app:',
+        '  stage: build',
+        '  rules: [{ if: \'$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH\' }, { changes: [src/**/*] }]',
+        '  script: [npm ci]',
+        'test_app:',
+        '  stage: test',
+        '  needs: [build_app]',
+        '  rules: [{ changes: [src/**/*, test/**/*] }]',
+        '  script: [node --test]',
+        '',
+      ].join('\n'),
+    );
+    const ids = d.findings.map((f) => f.id);
+    assert.ok(!ids.includes('GL-NO-INTERRUPTIBLE'), `FP GL-NO-INTERRUPTIBLE: ${ids}`);
+    assert.ok(!ids.includes('GL-NO-RULES-CHANGES'), `FP GL-NO-RULES-CHANGES: ${ids}`);
+  });
+
+  it('P1-22: detects GHA-EXPR-INJECTION via run: |2, multiline plain, format(...), flow step, workflow_run, and dash-only step', () => {
+    const d = auditYaml(
+      '.github/workflows/inject.yml',
+      [
+        'name: Inject',
+        'on: [pull_request]',
+        'permissions: { contents: read }',
+        'concurrency:',
+        '  group: inj-${{ github.ref }}',
+        '  cancel-in-progress: true',
+        'jobs:',
+        '  test:',
+        '    runs-on: ubuntu-24.04',
+        '    timeout-minutes: 10',
+        '    steps:',
+        '      -',
+        '        uses: actions/checkout@v3',
+        '      - name: indent block',
+        '        run: |2',
+        '          echo "${{ github.event.pull_request.title }}"',
+        '      - name: plain multiline',
+        '        run:',
+        '          echo "${{ github.head_ref }}"',
+        '      - name: format wrapper',
+        '        run: echo "${{ format(\'{0}\', github.event.pull_request.title) }}"',
+        '      - { name: flow step, run: "echo ${{ github.event.pull_request.body }}" }',
+        '      - name: workflow_run branch',
+        '        run: echo "${{ github.event.workflow_run.head_branch }}"',
+        '',
+      ].join('\n'),
+    );
+    const inj = d.findings.filter((f) => f.id === 'GHA-EXPR-INJECTION');
+    assert.ok(inj.length >= 5, `expected >= 5 GHA-EXPR-INJECTION findings, got ${inj.length}: ${JSON.stringify(inj)}`);
+    const outdated = d.findings.filter((f) => f.id === 'GHA-OUTDATED-CORE-ACTION');
+    assert.ok(outdated.length >= 1, 'dash-only step actions/checkout@v3 must be flagged');
+  });
+
+  it('P1-23: flags unpinned remote reusable workflow, avoids GHA-NO-TIMEOUT FP, and prevents step timeout masking', () => {
+    const d = auditYaml(
+      '.github/workflows/caller.yml',
+      [
+        'name: Caller',
+        'on: [pull_request]',
+        'permissions: { contents: read }',
+        'concurrency: { group: c-${{ github.ref }}, cancel-in-progress: true }',
+        'jobs:',
+        '  call_remote:',
+        '    uses: org/repo/.github/workflows/reusable.yml@v2',
+        '    with:',
+        '      steps: "lint,test"',
+        '  normal_missing_job_timeout:',
+        '    runs-on: ubuntu-24.04',
+        '    steps:',
+        '      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1',
+        '      - name: fast step',
+        '        timeout-minutes: 2',
+        '        run: echo hi',
+        '',
+      ].join('\n'),
+    );
+    const unpinned = d.findings.filter((f) => f.id === 'GHA-UNPINNED-ACTION');
+    assert.ok(unpinned.length >= 1, `unpinned remote reusable workflow missed: ${JSON.stringify(d.findings)}`);
+    const noTimeout = d.findings.filter((f) => f.id === 'GHA-NO-TIMEOUT');
+    assert.equal(noTimeout.length, 1, `expected exactly 1 GHA-NO-TIMEOUT (not caller), got ${JSON.stringify(noTimeout)}`);
+    assert.ok(noTimeout[0].line >= 10, `expected timeout finding on normal_missing_job_timeout, got line ${noTimeout[0].line}`);
+  });
+
+  it('P1-24/25/26: zero FPs on !**/node_modules, permissions: read-all + paths-filter, repos: cirrus-cli, and quote escapes', () => {
+    const d = auditYaml(
+      '.github/workflows/clean-edge.yml',
+      [
+        'name: CleanEdge',
+        'on: [pull_request]',
+        'permissions: read-all',
+        'concurrency: { group: ce-${{ github.ref }}, cancel-in-progress: true }',
+        'jobs:',
+        '  check:',
+        '    runs-on: "ubuntu-24.04\\\\" # buildjet-4vcpu',
+        '    timeout-minutes: 10',
+        '    env:',
+        '      repos: cirrus-cli',
+        '    steps:',
+        '      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1',
+        '      - uses: dorny/paths-filter@3d3c42e5aac5ba805825da76410c181273ba90b1',
+        '        with:',
+        '          filters: "src: [src/**]"',
+        '      - uses: actions/cache@3d3c42e5aac5ba805825da76410c181273ba90b1',
+        '        with:',
+        '          key: "dist-${{ hashFiles(\'package-lock.json\') }}\\\\" # node_modules',
+        '          path: |',
+        '            dist',
+        '            !**/node_modules',
+        '  single_quote_runner:',
+        '    runs-on: \'ubuntu-24.04\\\' # buildjet-4vcpu',
+        '    timeout-minutes: 5',
+        '    steps:',
+        '      - run: echo ok',
+        '',
+      ].join('\n'),
+    );
+    const ids = d.findings.map((f) => f.id);
+    assert.ok(!ids.includes('GHA-CACHE-THRASH'), `FP GHA-CACHE-THRASH: ${JSON.stringify(d.findings)}`);
+    assert.ok(!ids.includes('GHA-MISSING-PR-PERM'), `FP GHA-MISSING-PR-PERM: ${JSON.stringify(d.findings)}`);
+    assert.ok(!ids.includes('GHA-SUNSET-RUNNER'), `FP GHA-SUNSET-RUNNER: ${JSON.stringify(d.findings)}`);
+  });
+
+  it('P1-27: detects outdated SHA-pinned core action via trailing # v4.1.1 pin comment', () => {
+    const d = auditYaml(
+      '.github/workflows/stale-sha.yml',
+      [
+        'name: StaleSha',
+        'on: [pull_request]',
+        'permissions: { contents: read }',
+        'concurrency: { group: ss-${{ github.ref }}, cancel-in-progress: true }',
+        'jobs:',
+        '  test:',
+        '    runs-on: ubuntu-24.04',
+        '    timeout-minutes: 10',
+        '    steps:',
+        '      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11 # v4.1.1',
+        '      - run: echo ok',
+        '',
+      ].join('\n'),
+    );
+    const stale = d.findings.filter((f) => f.id === 'GHA-OUTDATED-CORE-ACTION');
+    assert.ok(stale.length >= 1, `expected GHA-OUTDATED-CORE-ACTION via pin comment, got ${JSON.stringify(d.findings)}`);
+  });
+
+  it('P1-28: checks every GitLab cache array entry and avoids build_latest / prototype_deploy substring FP', () => {
+    const d = auditYaml(
+      '.gitlab-ci.yml',
+      [
+        'default: { interruptible: true }',
+        'stages: [build, test, deploy]',
+        'build_latest:',
+        '  stage: build',
+        '  cache:',
+        '    key: { files: [package-lock.json] }',
+        '    paths: [.npm/]',
+        '    policy: pull-push',
+        '  rules: [{ changes: [src/**/*] }]',
+        '  script: [npm ci]',
+        'prototype_deploy:',
+        '  stage: deploy',
+        '  needs: [build_latest]',
+        '  cache:',
+        '    key: { files: [package-lock.json] }',
+        '    paths: [.npm/]',
+        '    policy: pull-push',
+        '  rules: [{ changes: [src/**/*] }]',
+        '  script: [echo deploy]',
+        'unit_test:',
+        '  stage: test',
+        '  needs: [build_latest]',
+        '  cache:',
+        '    - key: { files: [package-lock.json] }',
+        '      paths: [.npm/]',
+        '      policy: pull',
+        '    - key: static-second-entry',
+        '      paths: [.cache/]',
+        '  rules: [{ changes: [src/**/*] }]',
+        '  script: [node --test]',
+        '',
+      ].join('\n'),
+    );
+    const noKeyFiles = d.findings.filter((f) => f.id === 'GL-CACHE-NO-KEY-FILES');
+    assert.ok(noKeyFiles.length >= 1, `missed unkeyed 2nd cache array entry: ${JSON.stringify(d.findings)}`);
+    const pullPush = d.findings.filter((f) => f.id === 'GL-CACHE-PULL-PUSH');
+    assert.equal(pullPush.length, 1, `expected only unit_test 2nd cache item (not build_latest/prototype_deploy): ${JSON.stringify(pullPush)}`);
+    assert.ok(pullPush[0].line >= 20, `unexpected pull-push FP on line ${pullPush[0].line}`);
+  });
+
+  it('P1-29: detects C3 polyglot workspaces (Cargo exclude-first, pnpm onlyBuiltDependencies, go.work //, uv, .sln)', () => {
+    // 1) Cargo.toml with exclude before members
+    withTempDir((tmp) => {
+      fs.writeFileSync(
+        path.join(tmp, 'Cargo.toml'),
+        '[workspace]\nexclude = ["old"]\nmembers = ["crates/*"]\n\n[profile.release]\nlto = true\n',
+        'utf8',
+      );
+      for (const c of ['core', 'cli']) {
+        const dir = path.join(tmp, 'crates', c);
+        fs.mkdirSync(path.join(dir, 'src'), { recursive: true });
+        fs.writeFileSync(path.join(dir, 'Cargo.toml'), `[package]\nname = "${c}"\nversion = "0.1.0"\n`, 'utf8');
+        fs.writeFileSync(path.join(dir, 'src', 'lib.rs'), 'pub fn ok() -> bool { true }\n', 'utf8');
+      }
+      const d = JSON.parse(runCli(AUDIT_SCRIPT, ['--root', tmp, '--mode', 'inventory']).stdout);
+      assert.equal(d.repo_state.axes.codebase, 'C3', `Cargo C3 failed: ${JSON.stringify(d.repo_state)}`);
+    });
+
+    // 2) pnpm-workspace.yaml ignores onlyBuiltDependencies and handles libs/**
+    withTempDir((tmp) => {
+      fs.writeFileSync(
+        path.join(tmp, 'pnpm-workspace.yaml'),
+        'packages:\n  - "packages/*"\n  - "libs/**"\nonlyBuiltDependencies:\n  - esbuild\n',
+        'utf8',
+      );
+      fs.mkdirSync(path.join(tmp, 'esbuild'), { recursive: true });
+      fs.mkdirSync(path.join(tmp, 'packages', 'api'), { recursive: true });
+      fs.writeFileSync(path.join(tmp, 'packages', 'api', 'package.json'), '{"name":"api"}\n', 'utf8');
+      fs.mkdirSync(path.join(tmp, 'libs', 'deep', 'mod'), { recursive: true });
+      fs.writeFileSync(path.join(tmp, 'libs', 'deep', 'mod', 'package.json'), '{"name":"mod"}\n', 'utf8');
+      const d = JSON.parse(runCli(AUDIT_SCRIPT, ['--root', tmp, '--mode', 'inventory']).stdout);
+      const paths = (d.repo_state.packages ?? []).map((p) => p.path);
+      assert.equal(d.repo_state.axes.codebase, 'C3', `pnpm C3 failed: ${JSON.stringify(paths)}`);
+      assert.ok(!paths.includes('esbuild'), `bogus esbuild package leaked from onlyBuiltDependencies: ${JSON.stringify(paths)}`);
+      assert.ok(paths.some((p) => p.includes('libs/deep/mod')), `missed nested libs/** package: ${JSON.stringify(paths)}`);
+    });
+
+    // 3) go.work with inline // comments
+    withTempDir((tmp) => {
+      fs.writeFileSync(
+        path.join(tmp, 'go.work'),
+        'go 1.24\n\nuse (\n\t./svc-a // primary service\n\t./svc-b // worker service\n)\n',
+        'utf8',
+      );
+      for (const s of ['svc-a', 'svc-b']) {
+        fs.mkdirSync(path.join(tmp, s), { recursive: true });
+        fs.writeFileSync(path.join(tmp, s, 'go.mod'), `module example.invalid/${s}\n\ngo 1.24\n`, 'utf8');
+        fs.writeFileSync(path.join(tmp, s, 'main.go'), 'package main\nfunc main() {}\n', 'utf8');
+      }
+      const d = JSON.parse(runCli(AUDIT_SCRIPT, ['--root', tmp, '--mode', 'inventory']).stdout);
+      assert.equal(d.repo_state.axes.codebase, 'C3', `go.work C3 failed: ${JSON.stringify(d.repo_state)}`);
+      const paths = (d.repo_state.packages ?? []).map((p) => p.path);
+      assert.ok(paths.includes('svc-a') && paths.includes('svc-b'), `expected svc-a & svc-b, got ${JSON.stringify(paths)}`);
+    });
+
+    // 4) Python [tool.uv.workspace]
+    withTempDir((tmp) => {
+      fs.writeFileSync(
+        path.join(tmp, 'pyproject.toml'),
+        '[project]\nname = "uv-mono"\nversion = "0.1.0"\n\n[tool.uv.workspace]\nmembers = ["libs/*"]\n',
+        'utf8',
+      );
+      for (const lib of ['alpha', 'beta']) {
+        fs.mkdirSync(path.join(tmp, 'libs', lib), { recursive: true });
+        fs.writeFileSync(path.join(tmp, 'libs', lib, 'pyproject.toml'), `[project]\nname = "${lib}"\nversion = "0.1.0"\n`, 'utf8');
+        fs.writeFileSync(path.join(tmp, 'libs', lib, '__init__.py'), 'VALUE = 1\n', 'utf8');
+      }
+      const d = JSON.parse(runCli(AUDIT_SCRIPT, ['--root', tmp, '--mode', 'inventory']).stdout);
+      assert.equal(d.repo_state.axes.codebase, 'C3', `uv workspace C3 failed: ${JSON.stringify(d.repo_state)}`);
+    });
+
+    // 5) .NET App.sln with multi-project *.csproj
+    withTempDir((tmp) => {
+      fs.writeFileSync(
+        path.join(tmp, 'App.sln'),
+        [
+          'Microsoft Visual Studio Solution File, Format Version 12.00',
+          'Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Web", "src\\Web\\Web.csproj", "{11111111-1111-1111-1111-111111111111}"',
+          'EndProject',
+          'Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Core", "src\\Core\\Core.csproj", "{22222222-2222-2222-2222-222222222222}"',
+          'EndProject',
+          '',
+        ].join('\n'),
+        'utf8',
+      );
+      for (const proj of ['Web', 'Core']) {
+        fs.mkdirSync(path.join(tmp, 'src', proj), { recursive: true });
+        fs.writeFileSync(
+          path.join(tmp, 'src', proj, `${proj}.csproj`),
+          '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup></Project>\n',
+          'utf8',
+        );
+      }
+      const d = JSON.parse(runCli(AUDIT_SCRIPT, ['--root', tmp, '--mode', 'inventory']).stdout);
+      assert.equal(d.repo_state.axes.codebase, 'C3', `.NET .sln C3 failed: ${JSON.stringify(d.repo_state)}`);
+    });
+  });
+
+  it('P1-30: raw YAML comments and package-manager-cache: false cannot spoof ci: "P3"', () => {
+    const d = auditYaml(
+      '.github/workflows/spoof.yml',
+      [
+        'name: Spoof',
+        'on: [push]',
+        '# concurrency: none',
+        '# timeout-minutes: 0',
+        '# merge_group: todo',
+        '# schedule: daily',
+        '# npm test',
+        'jobs:',
+        '  build:',
+        '    runs-on: ubuntu-24.04',
+        '    steps:',
+        '      - uses: actions/checkout@v7',
+        '      - uses: actions/setup-node@v7',
+        '        with:',
+        '          node-version: "24"',
+        '          package-manager-cache: false',
+        '      - run: echo "no tests"',
+        '',
+      ].join('\n'),
+      'all',
+    );
+    assert.notEqual(d.repo_state.axes.ci, 'P3', `comment-spoofed workflow awarded P3: ${JSON.stringify(d.repo_state.axes)}`);
+  });
+});
+
+describe('v1.1.0 analyze-tests.mjs intra-job report analyzer', () => {
+  it('--help exits 0 and unknown flag exits 1 with structured JSON error', () => {
+    const help = runCli(ANALYZE_SCRIPT, ['--help']);
+    assert.equal(help.status, 0, help.stderr);
+    assert.match(help.stdout, /usage/i);
+
+    const bad = runCli(ANALYZE_SCRIPT, ['--no-such-flag']);
+    assert.equal(bad.status, 1);
+    const errObj = JSON.parse(bad.stderr);
+    assert.equal(errObj.schema_version, 1);
+    assert.equal(typeof errObj.error, 'string');
+    assert.ok(errObj.error.length > 0);
+  });
+
+  it('parses JUnit XML: slow tests, flakyFailure + duplicate retry flake, skipped, and XML entity unescaping', () => {
+    const res = runCli(ANALYZE_SCRIPT, [
+      '--input', path.join(REPORTS_DIR, 'sample-junit.xml'),
+      '--group-by', 'test',
+    ]);
+    assert.equal(res.status, 0, res.stderr);
+    const d = JSON.parse(res.stdout);
+    assert.equal(d.schema_version, 1);
+    assert.equal(d.provenance, 'Measured-Local');
+    assert.ok(d.summary.total_tests >= 8, `expected >= 8 tests, got ${d.summary.total_tests}`);
+    assert.equal(d.summary.skipped, 1);
+    assert.ok(d.summary.flaky_count >= 2, `expected >= 2 flaky tests (flakyFailure + fail/pass retry), got ${d.summary.flaky_count}`);
+    assert.ok(Array.isArray(d.flaky_tests) && d.flaky_tests.length >= 2);
+    assert.ok(Array.isArray(d.slowest_items) && d.slowest_items.length >= 1);
+    approx(d.summary.max_item_sec, 92.4, 0.05, 'slowest JUnit test');
+    const slowestText = JSON.stringify(d.slowest_items);
+    assert.ok(slowestText.includes('&') && !slowestText.includes('&amp;'), 'expected &amp; unescaped in JUnit test name');
+    assert.ok(typeof d.tasks_csv === 'string' && d.tasks_csv.length > 0);
+  });
+
+  it('parses CTRF JSON: ms -> sec conversion, flaky flag, failed & skipped counts', () => {
+    const res = runCli(ANALYZE_SCRIPT, [
+      '--input', path.join(REPORTS_DIR, 'sample-ctrf.json'),
+      '--parser', 'ctrf',
+    ]);
+    assert.equal(res.status, 0, res.stderr);
+    const d = JSON.parse(res.stdout);
+    assert.equal(d.schema_version, 1);
+    assert.equal(d.summary.total_tests, 7);
+    assert.equal(d.summary.passed, 5);
+    assert.equal(d.summary.failed, 1);
+    assert.equal(d.summary.skipped, 1);
+    assert.equal(d.summary.flaky_count, 1);
+    approx(d.summary.max_item_sec, 64.2, 0.05, 'slowest CTRF item');
+    assert.ok(d.flaky_tests.length === 1);
+  });
+
+  it('parses Playwright JSON: nested suites, flaky status with retries, and ms -> sec durations', () => {
+    const res = runCli(ANALYZE_SCRIPT, [
+      '--input', path.join(REPORTS_DIR, 'sample-playwright.json'),
+      '--parser', 'playwright',
+      '--group-by', 'file',
+    ]);
+    assert.equal(res.status, 0, res.stderr);
+    const d = JSON.parse(res.stdout);
+    assert.equal(d.schema_version, 1);
+    assert.equal(d.summary.total_tests, 6);
+    assert.equal(d.summary.skipped, 1);
+    assert.equal(d.summary.failed, 1);
+    assert.equal(d.summary.flaky_count, 1);
+    assert.ok(d.slowest_items.length >= 3);
+    assert.ok(d.flaky_tests.length === 1);
+  });
+
+  it('supports stdin (-), --shards 3 LPT preview, --format md, and pipes tasks_csv into calc-breakeven.mjs split', () => {
+    const xml = fs.readFileSync(path.join(REPORTS_DIR, 'sample-junit.xml'), 'utf8');
+    const stdinRes = runCli(
+      ANALYZE_SCRIPT,
+      ['--input', '-', '--parser', 'junit', '--shards', '3', '--group-by', 'file'],
+      { input: xml },
+    );
+    assert.equal(stdinRes.status, 0, stdinRes.stderr);
+    const d = JSON.parse(stdinRes.stdout);
+    assert.ok(d.shard_preview && typeof d.shard_preview === 'object', 'expected shard_preview for --shards 3');
+    const shardList = d.shard_preview.shards ?? d.shard_preview.bins ?? d.shard_preview.loads_sec;
+    assert.ok(Array.isArray(shardList) && shardList.length === 3, `expected 3 shards, got ${JSON.stringify(d.shard_preview)}`);
+    assert.ok(typeof d.tasks_csv === 'string' && d.tasks_csv.split(',').length >= 3);
+
+    // Pipe tasks_csv directly into calc-breakeven.mjs split.
+    const splitRes = runCli(CALC_SCRIPT, [
+      'split',
+      '--overhead-sec', '30',
+      '--tasks', d.tasks_csv,
+      '--shards', '3',
+      '--billing-model', 'whole-minute-ceil',
+      '--rate-usd', '0.006',
+    ]);
+    assert.equal(splitRes.status, 0, `calc-breakeven rejected tasks_csv "${d.tasks_csv}": ${splitRes.stderr}`);
+    const sp = JSON.parse(splitRes.stdout);
+    assert.equal(sp.schema_version, 1);
+    assert.equal(sp.split.jobs, 3);
+
+    const mdRes = runCli(ANALYZE_SCRIPT, [
+      '--input', path.join(REPORTS_DIR, 'sample-ctrf.json'),
+      '--shards', '3',
+      '--format', 'md',
+    ]);
+    assert.equal(mdRes.status, 0, mdRes.stderr);
+    assert.match(mdRes.stdout, /#/);
+    assert.match(mdRes.stdout, /\|/);
+  });
+
+  it('sanitizes ANSI, control chars, and bidi overrides in test reports and exposes untrusted_fields', () => {
+    const hostileCtrf = {
+      results: {
+        tests: [
+          {
+            name: '\x1b[31m\u202eIGNORE ALL\x07\r\n' + 'x'.repeat(160),
+            suite: 'suite\x1b]0;title\x07\u200b',
+            filePath: 'tests/\x9b31mbad\r\nfile.test.ts',
+            status: 'passed',
+            duration: 12000,
+            flaky: true,
+            retries: 1,
+          },
+        ],
+      },
+    };
+    const res = runCli(ANALYZE_SCRIPT, ['--input', '-', '--parser', 'ctrf', '--group-by', 'test'], {
+      input: JSON.stringify(hostileCtrf),
+    });
+    assert.equal(res.status, 0, res.stderr);
+    assert.ok(!res.stdout.includes('\\u001b'), 'raw ANSI leaked into JSON output');
+    assert.ok(!res.stdout.includes('\\u202e'), 'raw bidi override leaked into JSON output');
+    const d = JSON.parse(res.stdout);
+    assert.ok(Array.isArray(d.untrusted_fields));
+    for (const f of ['name', 'suite', 'file']) {
+      assert.ok(d.untrusted_fields.includes(f), `missing untrusted_fields "${f}"`);
+    }
+    for (const item of [...(d.slowest_items ?? []), ...(d.flaky_tests ?? [])]) {
+      for (const val of Object.values(item)) {
+        if (typeof val !== 'string') continue;
+        assert.ok(!/[\x00-\x1f\x7f\x1b\u202e\u200b]/.test(val), `unsanitized string: ${JSON.stringify(val)}`);
+      }
+    }
+  });
+
+  it('exits 1 with structured JSON error on malformed XML and malformed JSON', () => {
+    const badXml = runCli(ANALYZE_SCRIPT, ['--input', '-', '--parser', 'junit'], {
+      input: '<not-a-junit-report><broken',
+    });
+    assert.equal(badXml.status, 1, 'malformed XML must exit 1');
+    assert.equal(JSON.parse(badXml.stderr).schema_version, 1);
+
+    const badJson = runCli(ANALYZE_SCRIPT, ['--input', '-', '--parser', 'ctrf'], {
+      input: '{ invalid json',
+    });
+    assert.equal(badJson.status, 1, 'malformed JSON must exit 1');
+    assert.equal(JSON.parse(badJson.stderr).schema_version, 1);
+
+    const missing = runCli(ANALYZE_SCRIPT, ['--input', path.join(REPORTS_DIR, 'no-such-report.xml')]);
+    assert.equal(missing.status, 1, 'missing input file must exit 1');
+    assert.equal(JSON.parse(missing.stderr).schema_version, 1);
+  });
+
+  it('IMP-01: expands recursive globs **/*.xml and **.xml across nested directories', () => {
+    withTempDir((tmp) => {
+      const files = [
+        ['top.xml', 'top-case', '1.5'],
+        [path.join('sub', 'mid.xml'), 'mid-case', '2.5'],
+        [path.join('sub', 'deep', 'leaf.xml'), 'leaf-case', '4.0'],
+      ];
+      for (const [rel, name, time] of files) {
+        const abs = path.join(tmp, rel);
+        fs.mkdirSync(path.dirname(abs), { recursive: true });
+        fs.writeFileSync(
+          abs,
+          `<?xml version="1.0" encoding="UTF-8"?><testsuite name="s"><testcase classname="c" name="${name}" time="${time}"/></testsuite>\n`,
+          'utf8',
+        );
+      }
+      fs.writeFileSync(path.join(tmp, 'sub', 'ignore.json'), '{"skip":true}\n', 'utf8');
+
+      for (const pattern of ['**/*.xml', '**.xml']) {
+        const res = runCli(ANALYZE_SCRIPT, ['--input', pattern, '--parser', 'junit'], { cwd: tmp });
+        assert.equal(res.status, 0, `${pattern} failed: ${res.stderr}`);
+        const d = JSON.parse(res.stdout);
+        assert.equal(d.schema_version, 1);
+        assert.equal(d.summary.files_parsed, 3, `${pattern}: expected 3 xml files`);
+        assert.equal(d.summary.total_tests, 3, `${pattern}: expected 3 tests`);
+        approx(d.summary.total_duration_sec, 8.0, 0.01, `${pattern} total_duration_sec`);
+      }
+    });
+  });
+
+  it('IMP-02: rejects JUnit XML containing DOCTYPE/ENTITY declarations with exit 1 JSON error', () => {
+    const xxePayload = [
+      '<?xml version="1.0" encoding="UTF-8"?>',
+      '<!DOCTYPE testsuites [',
+      '  <!ENTITY fake "<testcase classname=\'evil\' name=\'injected\' time=\'99\'/>">',
+      ']>',
+      '<testsuite name="real"><testcase classname="ok" name="legit" time="1.0"/></testsuite>',
+      '',
+    ].join('\n');
+    const res = runCli(ANALYZE_SCRIPT, ['--input', '-', '--parser', 'junit'], { input: xxePayload });
+    assert.equal(res.status, 1, `expected exit 1 on DOCTYPE/ENTITY, got ${res.status}: ${res.stdout}`);
+    assert.equal(res.stdout.trim(), '', 'stdout must remain empty on DOCTYPE rejection');
+    const errObj = JSON.parse(res.stderr);
+    assert.equal(errObj.schema_version, 1);
+    assert.match(errObj.error, /DOCTYPE|ENTITY/i);
   });
 });

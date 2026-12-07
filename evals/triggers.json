@@ -1,0 +1,196 @@
+{
+  "schema_version": 1,
+  "skill_name": "ci-craft",
+  "description_version": "1.1.0",
+  "last_updated": "2026-12-06",
+  "split_ratio": "60/40",
+  "trials_per_prompt": 3,
+  "targets": {
+    "held_out_recall_min": 0.9,
+    "held_out_fp_rate_max": 0.1,
+    "split_skill_review_recall_below": 0.8,
+    "split_skill_review_hijack_above": 0.15
+  },
+  "prompts": [
+    {
+      "id": "T01",
+      "bucket": "positive",
+      "split": "train",
+      "query": "Our main GitHub Actions workflow in .github/workflows/ci.yml takes 22 minutes on every PR and our monthly runner bill jumped to $1,400 after we started using background coding agents. Can you profile it and cut latency without dropping tests?",
+      "should_trigger": true,
+      "rationale": "Direct slow GHA profiling, agentic PR spend spike, and cost/latency tuning.",
+      "risk_tags": ["gha", "profiling", "cost", "agentic-ci"]
+    },
+    {
+      "id": "T02",
+      "bucket": "positive",
+      "split": "train",
+      "query": "Just scaffolded a new TypeScript + pnpm CLI package with zero tests and no CI yet. Set up a lean test runner and a fast PR check.",
+      "should_trigger": true,
+      "rationale": "Greenfield bootstrap (C1/T0/P0) for tests and PR workflow.",
+      "risk_tags": ["bootstrap", "typescript", "pnpm"]
+    },
+    {
+      "id": "T03",
+      "bucket": "positive",
+      "split": "test",
+      "query": "Three Playwright specs keep failing randomly in CI and passing when we click Re-run failed jobs. Help us diagnose, stress-test locally, and set up quarantine properly.",
+      "should_trigger": true,
+      "rationale": "Recurring flaky tests with reruns, local stress repeats, and quarantine TTL.",
+      "risk_tags": ["flaky", "playwright", "rerun", "quarantine"]
+    },
+    {
+      "id": "T04",
+      "bucket": "positive",
+      "split": "train",
+      "query": "Audit our .github/workflows/ for tj-actions CVE, pull_request_target issues, missing permissions, and pin everything to commit SHAs.",
+      "should_trigger": true,
+      "rationale": "Workflow security hardening, CVE-2025-30066 audit, and SHA pinning.",
+      "risk_tags": ["security", "cve", "sha-pinning"]
+    },
+    {
+      "id": "T05",
+      "bucket": "positive",
+      "split": "test",
+      "query": "We have a 12-package Turborepo monorepo and every docs or web edit runs Rust and Python backend tests. Wire up path filtering without deadlocking required branch checks.",
+      "should_trigger": true,
+      "rationale": "Monorepo C3 selective testing with deadlock-free aggregator gate.",
+      "risk_tags": ["monorepo", "path-filter", "required-checks"]
+    },
+    {
+      "id": "T06",
+      "bucket": "positive",
+      "split": "train",
+      "query": "Our .gitlab-ci.yml stages wait on each other sequentially and test jobs keep re-uploading the 2GB pnpm cache. Speed it up.",
+      "should_trigger": true,
+      "rationale": "GitLab CI DAG needs and read-only pull cache policy tuning.",
+      "risk_tags": ["gitlab", "cache", "dag"]
+    },
+    {
+      "id": "T07",
+      "bucket": "positive",
+      "split": "train",
+      "query": "Our Docker image build step inside PR checks takes 9 minutes every time even though we have mode=max and --mount=type=cache. Why isn't caching working?",
+      "should_trigger": true,
+      "rationale": "Implicit CI trigger on Docker/BuildKit layer caching (no explicit CI tool named).",
+      "risk_tags": ["docker", "buildkit", "cache", "implicit-trigger"]
+    },
+    {
+      "id": "T08",
+      "bucket": "positive",
+      "split": "test",
+      "query": "Here are 4 junit-*.xml files from our 15-minute pytest matrix — find the slowest individual tests and calculate if 6 or 8 shards breaks even on billing.",
+      "should_trigger": true,
+      "rationale": "Intra-job JUnit timing analysis and shard billing breakeven (analyze-tests + calc-breakeven).",
+      "risk_tags": ["junit", "sharding", "billing", "implicit-trigger"]
+    },
+    {
+      "id": "T09",
+      "bucket": "positive",
+      "split": "train",
+      "query": "We turned on GitHub Merge Queue and now PRs stay stuck waiting on required checks forever — plus macOS builds cost a fortune.",
+      "should_trigger": true,
+      "rationale": "merge_group trigger hang plus 10.3x macOS runner cost optimization.",
+      "risk_tags": ["merge-queue", "macos", "cost", "implicit-trigger"]
+    },
+    {
+      "id": "T10",
+      "bucket": "positive",
+      "split": "test",
+      "query": "Our Buildkite pipeline builds the Rust workspace twice across test steps — can we compare normalized timings and split compile from nextest?",
+      "should_trigger": true,
+      "rationale": "Cross-CI Buildkite normalized trace analysis and cargo-nextest archive split.",
+      "risk_tags": ["buildkite", "rust", "nextest", "implicit-trigger"]
+    },
+    {
+      "id": "T11",
+      "bucket": "borderline",
+      "split": "train",
+      "query": "Why is test_checkout_discount failing in src/billing.test.ts after my last commit?",
+      "should_trigger": false,
+      "rationale": "Single deterministic failure after a local code edit belongs to general debugging, not ci-craft.",
+      "risk_tags": ["borderline", "single-test-debug"]
+    },
+    {
+      "id": "T12",
+      "bucket": "borderline",
+      "split": "train",
+      "query": "Our team mandates 90% global line coverage in Jest — can you raise our coverage from 62% to 90% before release?",
+      "should_trigger": true,
+      "rationale": "Advisory retrofit: benefits from anti-coverage-theater guidance and risk-seam test targeting.",
+      "risk_tags": ["borderline", "coverage-theater", "retrofit"]
+    },
+    {
+      "id": "T13",
+      "bucket": "borderline",
+      "split": "test",
+      "query": "Add a fast husky pre-push hook so engineers catch lint and type errors in under 20 seconds before pushing.",
+      "should_trigger": true,
+      "rationale": "Tier-0 local pre-flight parity keeping PR feedback fast and preventing redundant CI runs.",
+      "risk_tags": ["borderline", "pre-push", "local-parity"]
+    },
+    {
+      "id": "T14",
+      "bucket": "borderline",
+      "split": "train",
+      "query": "Shrink our production multi-stage Dockerfile final image from 1.2GB to 120MB using distroless.",
+      "should_trigger": false,
+      "rationale": "Runtime container image footprint optimization rather than CI build/cache latency.",
+      "risk_tags": ["borderline", "dockerfile-size"]
+    },
+    {
+      "id": "T15",
+      "bucket": "borderline",
+      "split": "test",
+      "query": "Configure Renovate to auto-merge patch updates for npm dependencies every Monday.",
+      "should_trigger": false,
+      "rationale": "General dependency update bot config, not workflow auditing or SHA CVE pinning.",
+      "risk_tags": ["borderline", "renovate"]
+    },
+    {
+      "id": "T16",
+      "bucket": "negative",
+      "split": "train",
+      "query": "Use TDD to implement a sliding-window rate limiter in src/rateLimiter.ts — write a failing unit test first, then the code.",
+      "should_trigger": false,
+      "rationale": "Hard negative: inner-loop feature TDD explicitly excluded in description.",
+      "risk_tags": ["hard-negative", "tdd"]
+    },
+    {
+      "id": "T17",
+      "bucket": "negative",
+      "split": "train",
+      "query": "Refactor our React DatePicker component to support keyboard navigation and update its Vitest snapshot.",
+      "should_trigger": false,
+      "rationale": "Hard negative: general UI component coding and snapshot update.",
+      "risk_tags": ["hard-negative", "ui-coding"]
+    },
+    {
+      "id": "T18",
+      "bucket": "negative",
+      "split": "test",
+      "query": "Our Terraform plan fails updating the AWS EKS ingress role in prod/main.tf — debug the IAM policy.",
+      "should_trigger": false,
+      "rationale": "Hard negative: production Terraform / Kubernetes CD infrastructure.",
+      "risk_tags": ["hard-negative", "terraform", "eks"]
+    },
+    {
+      "id": "T19",
+      "bucket": "negative",
+      "split": "train",
+      "query": "Profile slow PostgreSQL queries in our checkout API endpoint with EXPLAIN ANALYZE — p95 latency jumped to 800ms in production.",
+      "should_trigger": false,
+      "rationale": "Hard negative sharing lexical cues (profile, p95, latency, PostgreSQL) for app DB tuning.",
+      "risk_tags": ["hard-negative", "lexical-overlap", "postgres"]
+    },
+    {
+      "id": "T20",
+      "bucket": "negative",
+      "split": "test",
+      "query": "Review our Express API routes for SQL injection, SSRF, and JWT auth bypass vulnerabilities.",
+      "should_trigger": false,
+      "rationale": "Hard negative sharing security/audit framing for application-layer security review.",
+      "risk_tags": ["hard-negative", "lexical-overlap", "appsec"]
+    }
+  ]
+}

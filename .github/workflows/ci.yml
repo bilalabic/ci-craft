@@ -17,44 +17,48 @@ concurrency:
 
 jobs:
   validate-and-test:
-    name: Validate & Test
+    name: Validate & Test (Node ${{ matrix.node }})
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        node:
+          - "22"
+          - "24"
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Setup Node.js 24
+      - name: Setup Node.js ${{ matrix.node }}
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: "24"
+          node-version: ${{ matrix.node }}
           cache: npm
 
       - name: Install repo-only devDependencies
         run: npm ci --ignore-scripts
 
-      - name: Validate skill spec, budgets, links, and YAML
+      - name: Validate skill spec, budgets, links, SVGs, schemas, and gh packaging
+        if: matrix.node == '24'
         run: node tests/validate-skill.mjs
+
+      - name: Validate skill spec, budgets, links, SVGs, and schemas
+        if: matrix.node != '24'
+        run: node tests/validate-skill.mjs --skip-gh
+
+      - name: Self-dogfood offline workflow audit
+        run: node skills/ci-craft/scripts/audit-ci.mjs --root . --mode audit --fail-on-error
 
       - name: Run script unit and trace replay tests
         run: node --test tests/scripts.test.mjs
 
-      - name: Run isolated fixture benchmarks
+      - name: Run isolated fixture benchmarks (N=7 CI smoke; docs/benchmarks.md records --runs 11)
         run: node tests/benchmark-fixtures.mjs
-
-      - name: Check gh skill packaging (dry-run)
-        run: |
-          set -euo pipefail
-          gh --version
-          if gh skill --help >/dev/null 2>&1; then
-            gh skill publish --dry-run
-          else
-            echo "::notice::Runner gh CLI does not include 'gh skill' (requires gh >= 2.90.0); skipping dry-run."
-          fi
 
   workflow-lint:
     name: Workflow Lint

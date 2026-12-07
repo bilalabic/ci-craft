@@ -1,5 +1,11 @@
 # Comprehensive Technical Research Report: CI/CD Execution-Time Optimization & Automated Testing Acceleration
 
+> [!NOTE]
+> **ARCHIVAL SNAPSHOT (`2026-12-06`):** Point-in-time pre-implementation Phase 1 research record preserved for provenance (includes superseded §9 blueprint and known §6 errata — see [`docs/research/README.md`](./README.md)).  
+> For active skill guidance, scripts, and baseline data, use [`skills/ci-craft/SKILL.md`](../../skills/ci-craft/SKILL.md).
+
+---
+
 > **Snapshot Date:** `2026-12-06` · **Primary Platform Scope:** GitHub Actions (with cross-CI notes where applicable) · **Research Status:** Independently Verified (`PASS` across all 4 tracks; see [Section 10](#10-research-methodology-verification-ledger--disclaimers))  
 > **Non-Implementation Notice:** This document is strictly a research and evaluation report. **No agent skill, workflow file, script, or modification was created inside `<workspace>/`.** Section 9 presents an architectural proposal only.
 
@@ -1436,7 +1442,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - name: Build & pack package (env: avoids shell injection on PR-derived paths)
+      - name: "Build & pack package (env: avoids shell injection on PR-derived paths)"
         env:
           PKG: ${{ matrix.package }}
         run: |

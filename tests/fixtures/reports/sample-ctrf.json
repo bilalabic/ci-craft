@@ -1,0 +1,86 @@
+{
+  "reportFormat": "CTRF",
+  "specVersion": "0.0.0",
+  "results": {
+    "tool": {
+      "name": "vitest",
+      "version": "5.0.0"
+    },
+    "summary": {
+      "tests": 7,
+      "passed": 5,
+      "failed": 1,
+      "skipped": 1,
+      "pending": 0,
+      "other": 0,
+      "start": 1796550000000,
+      "stop": 1796550142300
+    },
+    "tests": [
+      {
+        "name": "checkout renders full invoice PDF",
+        "suite": "e2e/invoice",
+        "filePath": "tests/e2e/invoice.spec.ts",
+        "status": "passed",
+        "duration": 64200,
+        "retries": 0,
+        "flaky": false
+      },
+      {
+        "name": "postgres migration applies cleanly",
+        "suite": "integration/db",
+        "filePath": "tests/integration/db.test.ts",
+        "status": "passed",
+        "duration": 38500,
+        "retries": 0,
+        "flaky": false
+      },
+      {
+        "name": "webhook worker drains queue on restart",
+        "suite": "integration/queue",
+        "filePath": "tests/integration/queue.test.ts",
+        "status": "passed",
+        "duration": 19400,
+        "retries": 2,
+        "flaky": true
+      },
+      {
+        "name": "search filter handles unicode folding",
+        "suite": "integration/search",
+        "filePath": "tests/integration/search.test.ts",
+        "status": "passed",
+        "duration": 11200,
+        "retries": 0,
+        "flaky": false
+      },
+      {
+        "name": "billing validates tax id format",
+        "suite": "unit/billing",
+        "filePath": "tests/unit/billing.test.ts",
+        "status": "failed",
+        "duration": 6200,
+        "retries": 0,
+        "flaky": false,
+        "message": "AssertionError: expected false to be true"
+      },
+      {
+        "name": "pricing calculates coupon stack",
+        "suite": "unit/pricing",
+        "filePath": "tests/unit/pricing.test.ts",
+        "status": "passed",
+        "duration": 2800,
+        "retries": 0,
+        "flaky": false
+      },
+      {
+        "name": "legacy xml importer",
+        "suite": "unit/legacy",
+        "filePath": "tests/unit/legacy.test.ts",
+        "status": "skipped",
+        "duration": 0,
+        "retries": 0,
+        "flaky": false
+      }
+    ]
+  }
+}
