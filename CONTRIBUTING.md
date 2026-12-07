@@ -57,32 +57,21 @@ actionlint
 zizmor --offline --strict-collection .github/workflows
 ```
 
-## Non-Negotiable Authoring Rules
+## Authoring Guidelines
 
-### 1. Clean-Room `Apache-2.0` Licensing
+### 1. Licensing
 
-Every contribution submitted to this repository is licensed under **Apache License 2.0** (see [LICENSE](./LICENSE), §5).
+Every contribution submitted to this repository is licensed under **Apache License 2.0** (see [LICENSE](./LICENSE), §5). Write original prose, templates, and scripts, and link to external tools instead of copying code or docs from copyleft, source-available, or unlicensed repositories. When introducing a copyleft, split-licensed, or commercial tool, record its SPDX license in `references/platform-baseline.md`.
 
-- **Write all prose, YAML templates, and scripts clean-room.**
-- **LINK/REFERENCE ONLY — NEVER copy or vendor** code, templates, or prose from:
-  - Copyleft / ShareAlike sources (`AGPL-3.0`, `GPL-*`, `LGPL-3.0`, `MPL-2.0`, `CC-BY-SA-4.0`, e.g., `trailofbits/skills`, `oxsecurity/megalinter`, `grafana/shared-workflows`, `Swatinem/rust-cache`, `pytest-rerunfailures`).
-  - Source-available or proprietary split-licensed components (`FSL-1.1-ALv2`, proprietary caching add-ons such as `gradle/actions` default cache provider).
-  - Repositories **without a root `LICENSE` file** (default all-rights-reserved copyright).
-- Always declare the SPDX license explicitly when introducing a new external tool with copyleft, split, or commercial terms inside `references/platform-baseline.md`.
+### 2. Benchmarks, Pins & Script Safety
 
-### 2. Zero Raw Volatile Star Counts
+- Pin commit SHAs inside `.github/workflows/*.yml` from live-verified `gh api` tag dereferencing (handling both lightweight and annotated tags) or `pinact run --verify`. Every non-local `uses:` must be bound as `owner/repo@<40-hex>` in `tests/validate-skill.mjs` Check #8.
+- Record benchmark timings, run histories, and tool outputs from actual executions, and tag each metric with one of the six canonical provenance labels (`Measured-Local`, `Measured-CI-Live`, `Replayed-Trace-Fixture`, `Static-Lint`, `Projected-Model`, `Longitudinal-External`).
+- Skip raw GitHub star/download counts in docs so pages stay evergreen.
+- Keep bundled scripts read-only (`GET` API reads and bounded local file reads only; no `child_process.exec()` or `shell: true`).
+- Do not commit real or realistic-prefix credentials in tests, docs, or fixtures. Construct secret-scanner negative test strings dynamically in memory.
 
-**Never** embed raw GitHub star counts (or download badges claiming volatile numbers) inside `skills/ci-craft/`, `docs/`, `README.md`, `CHANGELOG.md`, `CONTRIBUTING.md`, or `SECURITY.md`. Star counts go stale rapidly and add zero technical signal.
-
-### 3. Honest Benchmarks & Anti-Hallucination
-
-- **Never** fabricate 40-character commit SHAs, benchmark timings, API run histories, or tool pass results.
-- Pin commit SHAs inside `.github/workflows/*.yml` strictly from live-verified `gh api` tag dereferencing (handling both lightweight and annotated tags) or `pinact run --verify`. Every non-local `uses:` must be bound as `owner/repo@<40-hex>` in `tests/validate-skill.mjs` Check #8.
-- Tag every metric with one of the six canonical provenance labels (`Measured-Local`, `Measured-CI-Live`, `Replayed-Trace-Fixture`, `Static-Lint`, `Projected-Model`, `Longitudinal-External`).
-- **Keep bundled scripts strictly read-only** (`GET` API reads and bounded local file reads only; never `child_process.exec()` or `shell: true`).
-- **Never commit real or realistic-prefix credentials** in tests, docs, or fixtures. Construct secret-scanner negative test strings dynamically in memory.
-
-### 4. Strict Token Budgets & 1-Hop References
+### 3. Strict Token Budgets & 1-Hop References
 
 - Keep `skills/ci-craft/SKILL.md` (`<= 250` lines, `<= 3,300` conservative `B/2.8` tokens), all **`8` `references/*.md`**, **`assets/baseline.json`**, and all **`6` `scripts/**/*.mjs`** files strictly within their per-file CI caps checked by `tests/validate-skill.mjs` (prose estimate `bytes / 4`, YAML/table conservative estimate `bytes / 2.8`).
 - Keep all links from `SKILL.md` to `references/*.md` **one hop deep** with explicit conditional loading rules — avoid chained `reference -> reference` trees.
@@ -123,7 +112,3 @@ Repository-level behavioral and trigger evaluations live under `evals/` (exclude
   1. Re-run `evals/evals.json` paired (`3` trials per task).
   2. If `without_skill` achieves **`3/3` (`100%`)** on a capability-uplift rule (general testing/CI advice rather than post-cutoff baselines, security invariants, or deterministic script workflows), **delete that redundant prose** from `skills/ci-craft/`.
   3. If `tokens(with_skill) / tokens(without_skill) > 1.25` while pass-rate uplift is `< +15 pp`, prune over-prescriptive rules to restore high signal-to-token efficiency.
-
-## Optional Upstream Contributions
-
-Because original fixes and reference patterns authored by `ci-craft` maintainers are owned by their respective contributors, maintainers may also choose to submit relevant upstream documentation or efficiency improvements directly to permissive community projects (such as `github/awesome-copilot` or ecosystem tool docs) under each upstream project's own license and contribution policy. Follow upstream licensing requirements and avoid cross-porting third-party PR code without contributor permission.

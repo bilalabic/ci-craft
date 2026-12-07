@@ -42,7 +42,7 @@ The `4` CLI scripts shipped inside `skills/ci-craft/scripts/` (`audit-ci.mjs`, `
 
 - **Zero runtime dependencies:** `skills/ci-craft/` contains zero third-party packages (`node_modules/`), zero binary blobs, and zero symlinks.
 - **No `curl | sh` recommendations:** Neither the skill nor this repository recommends piping unverified remote scripts directly into a shell. Local tooling installs direct users to official package managers (`brew`, `winget`, `cargo`, `mise`, `aqua`), pinned read-only container invocations, or SHA-256 checksum-verified release archives.
-- **Hardened workflow output:** Generated/recommended GitHub Actions workflows enforce explicit least-privilege `permissions:`, `persist-credentials: false`, `timeout-minutes:`, `env:` indirection for PR-derived `${{ }}` values inside `run:`, safe `cache-mode` handling, and commit-SHA pinning guidance (never fabricated 40-char hashes).
+- **Hardened workflow output:** Generated/recommended GitHub Actions workflows enforce explicit least-privilege `permissions:`, `persist-credentials: false`, `timeout-minutes:`, `env:` indirection for PR-derived `${{ }}` values inside `run:`, safe `cache-mode` handling, and commit-SHA pinning guidance.
 - **Static enforcement:** `tests/validate-skill.mjs` (`13` automated checks) rejects `exec(` / `shell: true`, `curl ... | sh`, unpinned `.github/workflows/*.yml` `uses:` tags, unallowlisted `owner/repo@<sha>` hashes, unsafe SVG constructs (scripts, filters, gradients, external URLs), and credential patterns on every commit, while `.github/workflows/ci.yml` dogfoods pinned action SHAs, Node `22`/`24` testing, self-audit (`audit-ci.mjs --fail-on-error`), checksum-verified `actionlint`, and `zizmor`.
 
 ## Scope & Limitations

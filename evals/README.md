@@ -2,7 +2,7 @@
 
 Repo-level evaluation definitions for measuring **agent routing accuracy** (`triggers.json`) and **paired behavioral lift** (`evals.json`). This directory lives outside `skills/ci-craft/` so it adds **0 tokens** to the installed runtime skill bundle.
 
-> **Honesty & CI note:** Deterministic offline CI (`tests/validate-skill.mjs` Check 13) validates only the **JSON schema and structural integrity** of these files (`20` trigger prompts, `60/40` split, `8` paired tasks, non-empty expectations). Actual LLM agent scores must be recorded only from executed headless trials — never estimated or fabricated.
+> **Note:** Deterministic offline CI (`tests/validate-skill.mjs` Check 13) validates only the **JSON schema and structural integrity** of these files (`20` trigger prompts, `60/40` split, `8` paired tasks, non-empty expectations). Actual LLM agent scores must come from executed headless trials.
 
 ## Suite Contents
 

@@ -2,7 +2,7 @@
 
 [← Back to README](../README.md) · [Architecture & CLI](./architecture.md) · [Benchmarks](./benchmarks.md)
 
-`ci-craft` conforms to the open [Agent Skills specification](https://agentskills.io/specification) at [`skills/ci-craft/SKILL.md`](../skills/ci-craft/SKILL.md), with a thin [`.claude-plugin/marketplace.json`](../.claude-plugin/marketplace.json) for native Claude Code marketplace installation. Everything inside [`skills/ci-craft/`](../skills/ci-craft/) is zero-dependency pure Markdown, static JSON (`assets/baseline.json`), and Node.js ESM (`.mjs`) with zero `node_modules` and zero symlinks.
+`ci-craft` conforms to the open [Agent Skills specification](https://agentskills.io/specification) at [`skills/ci-craft/SKILL.md`](../skills/ci-craft/SKILL.md), with a thin [`.claude-plugin/marketplace.json`](../.claude-plugin/marketplace.json) for native Claude Code marketplace installation. Everything inside [`skills/ci-craft/`](../skills/ci-craft/) is zero-dependency Markdown, JSON (`assets/baseline.json`), and Node.js ESM (`.mjs`) with no symlinks.
 
 ---
 

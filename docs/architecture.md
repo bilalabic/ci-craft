@@ -21,18 +21,18 @@ Invoke `ci-craft` naturally or via your harness's explicit trigger (`/ci-craft`,
 
 ---
 
-## Lifecycle Model: 4 Phases, 4-Axis Matrix & Calibrated Freedom
+## Lifecycle Model: 4 Phases & 4-Axis Matrix
 
-In `v1.1.0`, `ci-craft` replaces rigid step-by-step choreography with **4 natural workflow phases** matched to **calibrated degrees of freedom**:
+In `v1.1.0`, `ci-craft` organizes work into **4 workflow phases**, pairing strict safety invariants with flexible engineering defaults:
 
 | Phase | Diagram Node(s) | Core Outcome |
 | :---: | :--- | :--- |
 | **Phase 1 — Inspect & Measure** | `Detect` + `Route` | Run offline 4-axis repository fingerprinting (`C×T×P×O`) and route up to **2 focused modes** per PR under the always-on **Govern & Harden** overlay |
 | **Phase 2 — Plan & Price** | `Baseline & Plan` *(focal hub)* | Profile live/replayed CI telemetry (`profile-ci.mjs`), inspect intra-job test timings (`analyze-tests.mjs`), price cache/split changes (`calc-breakeven.mjs`), and rank reversible wins (`R1`–`R3`) |
 | **Phase 3 — Apply & Verify** | `Apply & Verify` | Apply minimal diffs and verify with the highest available tier of the 3-tier static safety ladder (`native → :ro container → offline heuristic`) |
-| **Phase 4 — Re-measure & Report** | `Re-measure & Report` | Compare before/after with Mann-Whitney U + noise-floor gates and publish a provenance-tagged summary (`0` fabricated metrics or SHAs) |
+| **Phase 4 — Re-measure & Report** | `Re-measure & Report` | Compare before/after with Mann-Whitney U + noise-floor gates and publish a provenance-tagged summary |
 
-### Calibrated Degrees of Freedom
+### Guardrails vs. Judgment
 
 - **Low Freedom *(strict invariants)*:** Fork/PR security (`pull_request_target`, `cache-mode`, `${{ }}` expression injection via `env:`), never deleting tests / adding `sleep()` / fabricating metrics or SHAs, preserving production deploy & required check names, deterministic CLI math, and never downgrading newer verified action majors.
 - **Medium Freedom *(structured defaults)*:** 3-tier static verification ladder (A → B → C), before/after report layout, and the 6 canonical provenance labels (defined in one canonical home without cross-file duplication).
@@ -62,7 +62,7 @@ Instead of an ambiguous *Greenfield / Brownfield / Mixed* label, `audit-ci.mjs` 
 
 ---
 
-## Progressive Disclosure & Honest Token Budgets
+## Progressive Disclosure & Token Budgets
 
 All **`16`** distributed skill files live under [`skills/ci-craft/`](../skills/ci-craft/) (`1` `SKILL.md`, `1` `assets/baseline.json`, **`8`** conditional 1-hop `references/*.md`, **`4`** CLI scripts + **`2`** shared library modules; `2,909` lines / `171,263` bytes total on disk). References never chain into other references.
 
@@ -71,7 +71,7 @@ All **`16`** distributed skill files live under [`skills/ci-craft/`](../skills/c
 | `skills/ci-craft/SKILL.md` | Core dispatcher, safety invariants, post-cutoff tripwires, 4-phase flow, routing | Always on activation | `148 / 250` *(spec `<500`)* | `7,389` | `1,848` | `2,639 / 3,300` |
 | `assets/baseline.json` | Single machine-readable source of truth (`schema_version: 1`, majors, USD rates, EOLs, CVEs, sunsets) | Loaded by scripts (`lib/baseline.mjs`) | `85 / 220` | `5,710` | `0` *(data)* | — |
 | `references/platform-baseline.md` | Volatile human/agent snapshot (`last_verified: 2026-12-06`, 90d TTL, synced w/ `baseline.json`) | Version / CVE / pricing lookup | `101 / 160` | `5,259` | `1,315` | `1,879 / 2,200` |
-| `references/testing-strategy.md` | Anti-coverage-theater thresholds, TIA fail-open, binomial repeat table, flake quarantine TTL | Bootstrap / Retrofit Tests / Stabilize | `83 / 130` | `3,504` | `876` | `1,252 / 1,500` |
+| `references/testing-strategy.md` | Coverage thresholds, TIA fail-open, binomial repeat table, flake quarantine TTL | Bootstrap / Retrofit Tests / Stabilize | `83 / 130` | `3,504` | `876` | `1,252 / 1,500` |
 | `references/gha-patterns.md` | Concurrency, `merge_group`, 3-dot `git diff`, `cache-mode`, Buildx, AI-agent PR gate, `jq` fallback | GitHub Actions workflows | `122 / 185` | `5,757` | `1,440` | `2,057 / 2,350` |
 | `references/gitlab-and-other-ci.md` | GitLab CI late-2026 primitives (per-second billing) + 8-primitive cross-CI contract | `.gitlab-ci.yml` or non-GHA CI | `106 / 150` | `4,403` | `1,101` | `1,573 / 1,900` |
 | `references/stack-tier1.md` | JS/TS, Python, Rust, Go, Docker/OCI Buildx history, remote cache, PG 17/18 tmpfs | Tier 1 stack detected | `128 / 200` | `6,200` | `1,550` | `2,215 / 2,500` |
@@ -217,29 +217,11 @@ All scripts in `skills/ci-craft/scripts/` are **strictly read-only**, avoid `chi
 
 ### License (`Apache-2.0`)
 
-This repository is licensed under the **[Apache License 2.0](../LICENSE)**. Apache-2.0 governs copying, modifying, and redistributing the `ci-craft` skill repository, scripts, and documentation themselves; it does **not** claim rights over or impose redistribution obligations on workflow YAML files or test suites you author or generate inside your own repositories.
+Licensed under [Apache-2.0](../LICENSE) — applies to this repository only, not workflows or tests you create inside your own repositories.
 
-### Third-Party License & Copyleft Disclosure
+### External Tools
 
-*(Referenced only — never vendored.)* `ci-craft` is authored 100% clean-room and **never vendors** third-party source code or skill prose. When referencing external ecosystem tools by name, CLI command, or `uses:` tag, review their upstream licenses before adopting them in your own infrastructure:
-
-| License Class | Example Referenced Tools | How `ci-craft` Uses It |
-| :--- | :--- | :--- |
-| **`AGPL-3.0`** | `oxsecurity/megalinter`, `grafana/shared-workflows`, `ubicloud` | Mentioned / linked only; never vendored |
-| **`LGPL-3.0`** | `Swatinem/rust-cache` | Referenced by action tag / link only; source never copied |
-| **`MPL-2.0`** | `pytest-rerunfailures` | Referenced by CLI/package name only |
-| **`CC-BY-SA-4.0`** | `trailofbits/skills` (`agentic-actions-auditor`) | Optional companion link only; zero verbatim prose copied |
-| **`FSL-1.1-ALv2`** | `openai/tart` *(source-available, converts to Apache-2.0 after 2 yrs)* | Documented with source-available caveat |
-| **Split / Proprietary** | `gradle/actions@v6` *(MIT core + proprietary default `gradle-actions-caching`)* | Explicitly flags `cache-provider: basic` MIT alternative |
-| **No Root `LICENSE`** | `manutej/luxor-claude-marketplace`, `scruplelesswizard/split-tests`, `donnerbart/split-tests-java-action` | Default all-rights-reserved; strictly never copied or vendored |
-
-### Clean-Room Acknowledgments
-
-Conceptual inspiration and ecosystem boundaries were informed by open-source prior art (all files in `ci-craft` were written clean-room from primary documentation):
-
-- [`github/awesome-copilot`](https://github.com/github/awesome-copilot) (`MIT`) — GitHub Actions efficiency skill conventions.
-- [`starslingdev/skills`](https://github.com/starslingdev/skills) (`MIT`) — wall-clock vs. runner-minutes framing and explicit negative trigger clauses.
-- Companion skills intentionally **not** duplicated: inner-loop TDD (`obra/superpowers`, `mattpocock/skills`), framework test authoring (`microsoft/playwright-cli`, `antfu/skills`), and monorepo DSLs (`vercel/turborepo`, `nrwl/nx-ai-agents-config`).
+`ci-craft` references external actions and CLI tools by name without vendoring them. Check upstream licenses before adopting referenced tools in your own infrastructure — notable cases include `gradle/actions@v6` (MIT core, proprietary default cache add-on; use `cache-provider: basic` for the MIT option), `Swatinem/rust-cache` (`LGPL-3.0`), `oxsecurity/megalinter` (`AGPL-3.0`), and `pytest-rerunfailures` (`MPL-2.0`).
 
 ---
 
@@ -247,7 +229,7 @@ Conceptual inspiration and ecosystem boundaries were informed by open-source pri
 
 ### Shipped in `v1.1.0`
 
-- Frontier-compressed 4-phase workflow with calibrated degrees of freedom (`SKILL.md` + **`8`** conditional references, including `mobile-ci.md`).
+- Compact 4-phase workflow (`SKILL.md` + **`8`** conditional references, including `mobile-ci.md`).
 - Single machine-readable `assets/baseline.json` consumed by `scripts/lib/baseline.mjs` and verified against `references/platform-baseline.md`.
 - Zero-dependency Node.js ESM CLI suite: `4` CLIs (`audit-ci.mjs` w/ optional `--use-native`, `profile-ci.mjs` w/ live `glab`, partial re-run accounting & `rate_basis`, **`analyze-tests.mjs`** for `O3` JUnit/CTRF/Playwright timing, `calc-breakeven.mjs` w/ `--provenance` & `--dl-mb-per-sec`) + `2` shared libs (`lib/stats.mjs`, `lib/baseline.mjs`).
 - Repo-level `evals/` behavioral & trigger suite (`triggers.json` + `evals.json`) and upgraded `13`-check `tests/validate-skill.mjs` covering all Markdown/HTML links, SVGs, `owner/repo@<sha>` workflow pins, and JSON schemas.
@@ -271,4 +253,4 @@ Conceptual inspiration and ecosystem boundaries were informed by open-source pri
 ## Research Archive & Contributing
 
 - **Research Archive:** The complete pre-implementation research synthesis, independent primary-source verification audit, binding Phase 2 Architecture Decision Record, full repository lineage, and audit errata are archived — with local workstation details redacted to portable tokens — in [`docs/research/README.md`](./research/README.md).
-- **Contributing:** Contributions must follow clean-room `Apache-2.0` authoring (no vendoring copyleft or unlicensed code), keep `skills/ci-craft/` strictly zero-dependency, avoid raw volatile star counts, and pass the local validation harness (`validate-skill.mjs`, `scripts.test.mjs`, `benchmark-fixtures.mjs`). See [CONTRIBUTING.md](../CONTRIBUTING.md).
+- **Contributing:** Keep `skills/ci-craft/` zero-dependency and verify changes with the local test harness (`validate-skill.mjs`, `scripts.test.mjs`, `benchmark-fixtures.mjs`). See [CONTRIBUTING.md](../CONTRIBUTING.md) for authoring and licensing guidelines.

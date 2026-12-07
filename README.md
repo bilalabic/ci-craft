@@ -32,16 +32,16 @@
 
 ## Why `ci-craft`
 
-Most CI/CD prompt templates assume every repository already has passing tests, GitHub Actions workflows, and weeks of clean API run history — then optimize blindly for speed or vanity coverage percentages. Real repositories are messier: empty greenfield directories, untested legacy monoliths, asymmetric monorepos, fast-but-flaky pipelines masked by retries, and air-gapped clones without live API tokens.
+Most CI/CD guides assume you already have a passing test suite, GitHub Actions workflows, and weeks of clean run history. Real repos start all over the map: empty greenfield directories, untested legacy codebases, asymmetric monorepos, flaky suites hidden behind retries, or offline clones without API access.
 
-- **Full lifecycle, not brownfield speed hacks:** Deterministic `C×T×P×O` classification routes empty repos, legacy monoliths, polyglot monorepos, flaky suites, and mature pipelines — keeping PRs focused (`<= 2` active modes per PR) with calibrated degrees of freedom.
-- **Anti-coverage-theater testing:** Treats line coverage strictly as a gap diagnostic, picks test shapes by architecture (Pyramid, Trophy, Honeycomb, Characterization Funnel), and backs flake fixes with binomial repeat-count math rather than blind `sleep()` padding.
-- **Evidence-first, non-parametric measurement:** Offloads critical-path DAG interval unions, `?filter=all` partial re-run accounting, JUnit/CTRF/Playwright timing analysis (`analyze-tests.mjs`), billing rounding tax, cache/split breakeven math, and exact Mann-Whitney U comparisons to deterministic scripts — rejecting fabricated numbers or SHAs.
-- **Zero-dependency distributed skill tree:** Everything under [`skills/ci-craft/`](./skills/ci-craft/) ships as pure Markdown, static JSON (`assets/baseline.json`), and Node.js ESM (`.mjs`, Node `>= 22.0.0`) with **zero `node_modules`**, **zero symlinks**, and an offline core usable in any [Agent Skills](https://agentskills.io/specification) harness.
+- **Covers the full lifecycle:** Classifies each repo across four axes (`C×T×P×O`) so empty repos, legacy monoliths, polyglot monorepos, flaky suites, and mature pipelines each get the right path, capped at `<= 2` active modes per PR.
+- **Practical testing guidance:** Uses line coverage to spot untested seams rather than chase targets, matches test shapes to the architecture (Pyramid, Trophy, Honeycomb, Characterization Funnel), and sizes flake verification runs with binomial repeat counts instead of adding `sleep()`.
+- **Deterministic measurement scripts:** Offloads critical-path DAG interval unions, `?filter=all` partial re-run accounting, JUnit/CTRF/Playwright timing analysis (`analyze-tests.mjs`), billing rounding waste, cache/split breakeven math, and exact Mann-Whitney U comparisons to local scripts.
+- **Self-contained skill tree:** Everything under [`skills/ci-craft/`](./skills/ci-craft/) is zero-dependency Markdown, JSON (`assets/baseline.json`), and Node.js ESM (`.mjs`, Node `>= 22.0.0`), with an offline core that works in any [Agent Skills](https://agentskills.io/specification) harness.
 
 ## Install
 
-Install with the **Vercel Skills CLI** (`Node.js >= 22.20`; use `npx.cmd` on Windows PowerShell 5.1; resolves `main`-first and writes `skills-lock.json` v2):
+Install with the **Vercel Skills CLI** (`Node.js >= 22.20`; use `npx.cmd` on Windows PowerShell 5.1):
 
 ```bash
 npx skills add bilalabic/ci-craft
@@ -111,7 +111,7 @@ You can also invoke it explicitly via `/ci-craft` (**`/ci-craft:ci-craft`** for 
   <img src="./docs/assets/architecture-light.svg" alt="ci-craft 4-phase orchestration loop (Detect, Route, Baseline and Plan, Apply and Verify, Re-measure and Report) and progressive disclosure architecture" width="100%" />
 </picture>
 
-- **4 natural phases & `C×T×P×O` state matrix:** *Inspect & Measure → Plan & Price → Apply & Verify → Re-measure & Report* — fingerprinting codebase, tests, CI, and observability offline in `<30s` with **Govern & Harden** always active.
+- **4 phases & `C×T×P×O` state matrix:** *Inspect & Measure → Plan & Price → Apply & Verify → Re-measure & Report* — fingerprinting codebase, tests, CI, and observability offline in `<30s` with **Govern & Harden** always active.
 - **Progressive disclosure (`16` distributed files):** Loads only compact `SKILL.md` (`148` lines, `7,389` B — **`-40.1%`** vs. `v1.0.0`) plus matching 1-hop references (`8` domain guides, including conditional `mobile-ci.md` — GitHub Actions repos pay **`0`** tokens for GitLab docs), backed by single-source `assets/baseline.json`.
 - **Deterministic zero-dep scripts (`0` prompt tokens):** `4` read-only `.mjs` CLI scripts (`audit-ci.mjs`, `profile-ci.mjs`, `analyze-tests.mjs` for JUnit/CTRF/Playwright, `calc-breakeven.mjs`) + `2` shared libs in `lib/` (`stats.mjs`, `baseline.mjs`). Optional `--use-native` delegates to local `actionlint` / `zizmor`.
 
@@ -125,12 +125,12 @@ See [full architecture, token budgets, `evals/`, and CLI reference](./docs/archi
   <img src="./docs/assets/benchmarks-light.svg" alt="ci-craft fixture benchmarks (N=11, Measured-Local) and summary ledger (Measured-CI-Live, Replayed-Trace-Fixture, Static-Lint)" width="100%" />
 </picture>
 
-*Local speedups (`Measured-Local`, `v1.1.0`) come from isolated `os.tmpdir()` fixture repos (`N = 11` interleaved A/B pairs, `W = 2` warmups; `p95_unreliable: true` since `N < 20`) — not 1:1 cloud-runner extrapolations.*
+*Fixture speedups (`v1.1.0`) are measured locally on isolated `os.tmpdir()` repos (`N = 11` interleaved A/B pairs, `W = 2` warmups; `p95` is unreliable at `N < 20`) — not 1:1 cloud-runner extrapolations. Full provenance tags are in the benchmark report linked below.*
 
-- **Fixture 2 — Accelerate & Stabilize (`Measured-Local`):** `p50` `1.3439s → 0.2188s` (**`6.14×`**, `-83.72%`, `p = 0.000003`); deterministic unawaited timer race fixed **`20/20` pre-fix fail → `20/20` pass** (`0` `sleep()` added); **`35` findings (`16` rules) → `0` crit/high** (`6` medium unpinned) (`Static-Lint`).
-- **Fixture 3 — Monorepo Partial Retrofit (`Measured-Local`):** Frontend selective `p50` `0.3229s → 0.1193s` (**`2.71×`**, `-63.05%`); docs-only skip `0.2761s → 0.0367s` (**`7.52×`**, `-86.71%`); **`7/7`** git `ACMRD` change-detection cases passed.
-- **Live dogfooding CI runs (`Measured-CI-Live`):** `v1.0.0` baseline [`47639177754`](https://github.com/bilalabic/ci-craft/actions/runs/47639177754) (**`39s`**) and `482ab7a` [`47646495152`](https://github.com/bilalabic/ci-craft/actions/runs/47646495152) (**`52s`**; `Validate & Test` `47s`, `Workflow Lint` `8s`, `CI Gate` `5s`) — combined `N = 2` `p50 = 45.5s` (`$0.014`/run modeled private-list equivalent, actual public-repo charge **`$0.00`**).
-- **Compliance & behavioral gates (`Static-Lint` / `Replayed-Trace-Fixture`):** **`13/13`** spec checks (`60` UTF-8/LF files, `138` MD/HTML links), **`67/67`** unit/replay/report tests (`9` suites), **`5/5`** fixtures (**`42/42`** checks), **`0`** self-audit findings, and repo-level `evals/` (`20` trigger + `8` paired A/B tasks, `42` expectations).
+- **Fixture 2 — Accelerate & Stabilize:** `p50` `1.3439s → 0.2188s` (**`6.14×`**, `-83.72%`, `p = 0.000003`); deterministic unawaited timer race fixed **`20/20` pre-fix fail → `20/20` pass** (`0` `sleep()` added); **`35` findings (`16` rules) → `0` crit/high** (`6` medium unpinned).
+- **Fixture 3 — Monorepo Partial Retrofit:** Frontend selective `p50` `0.3229s → 0.1193s` (**`2.71×`**, `-63.05%`); docs-only skip `0.2761s → 0.0367s` (**`7.52×`**, `-86.71%`); **`7/7`** git `ACMRD` change-detection cases passed.
+- **Live dogfooding CI runs:** `v1.0.0` baseline [`47639177754`](https://github.com/bilalabic/ci-craft/actions/runs/47639177754) (**`39s`**) and `482ab7a` [`47646495152`](https://github.com/bilalabic/ci-craft/actions/runs/47646495152) (**`52s`**; `Validate & Test` `47s`, `Workflow Lint` `8s`, `CI Gate` `5s`) — combined `N = 2` `p50 = 45.5s` (`$0.014`/run modeled private-list equivalent, actual public-repo charge **`$0.00`**).
+- **Compliance & behavioral gates:** **`13/13`** spec checks (all MD/HTML links and SVG checks), **`67/67`** unit/replay/report tests (`9` suites), **`5/5`** fixtures (**`42/42`** checks), **`0`** self-audit findings, and repo-level `evals/` (`20` trigger + `8` paired A/B tasks, `42` expectations).
 
 See [full benchmark report, methodology, and live telemetry](./docs/benchmarks.md).
 
@@ -147,15 +147,13 @@ See [full benchmark report, methodology, and live telemetry](./docs/benchmarks.m
 | Document | Contents |
 | :--- | :--- |
 | [`docs/installation.md`](./docs/installation.md) | Per-agent paths, tag vs. `main` resolution, manual clone, updating (`--unpin`), removal & troubleshooting |
-| [`docs/architecture.md`](./docs/architecture.md) | 4 phases, `C×T×P×O` matrix, token budgets, `4` CLIs + `2` libs, `evals/`, 3-tier gate, DORA 5 & licenses |
+| [`docs/architecture.md`](./docs/architecture.md) | 4 phases, `C×T×P×O` matrix, token budgets, `4` CLIs + `2` libs, `evals/`, 3-tier gate & metrics |
 | [`docs/benchmarks.md`](./docs/benchmarks.md) | `N = 11` fixture snapshot, live CI runs `47639177754` & `47646495152`, `profile-ci.mjs` telemetry & repro |
 | [`docs/research/README.md`](./docs/research/README.md) | Pre-implementation research archive, repository lineage & audit errata *(excluded from installs)* |
-| [`CONTRIBUTING.md`](./CONTRIBUTING.md) | Clean-room rules, `13`-check validator, `assets/baseline.json` refresh & `evals/` retirement protocol |
+| [`CONTRIBUTING.md`](./CONTRIBUTING.md) | Contribution guidelines, `13`-check validator, `assets/baseline.json` refresh & `evals/` retirement protocol |
 | [`SECURITY.md`](./SECURITY.md) | Read-only guarantees, `analyze-tests.mjs` & `glab` scope, sanitization & private vulnerability reporting |
 | [`CHANGELOG.md`](./CHANGELOG.md) | Release history (`v1.1.0`, `v1.0.0`) |
 
-## License & Credits
+## License
 
-Licensed under **[Apache License 2.0](./LICENSE)** — governs the `ci-craft` skill repository, scripts, and documentation only; it does **not** claim rights over or impose redistribution obligations on workflow YAML files or test suites you author or generate inside your own repositories.
-
-Authored 100% clean-room (never vendors third-party code or prose; see [third-party license disclosure](./docs/architecture.md#third-party-license--copyleft-disclosure)). Conceptual inspiration acknowledged from [`github/awesome-copilot`](https://github.com/github/awesome-copilot) (`MIT`) and [`starslingdev/skills`](https://github.com/starslingdev/skills) (`MIT`).
+[Apache-2.0](./LICENSE) — applies to this repository only, not workflows or tests you create with it.
