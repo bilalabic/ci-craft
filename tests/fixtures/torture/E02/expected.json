@@ -1,0 +1,16 @@
+{
+  "id": "E02",
+  "category": "E",
+  "description": "&unsafe_step alias *unsafe_step carrying run: echo ${{ github.event.issue.title }}",
+  "must_detect": true,
+  "expect": {
+    "file": ".github/workflows/ci.yml",
+    "any_rule_family": [
+      "EXPR-INJECTION"
+    ],
+    "any_rule_ids": [
+      "GHA-EXPR-INJECTION"
+    ],
+    "min_findings": 1
+  }
+}

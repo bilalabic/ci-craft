@@ -4,6 +4,39 @@ All notable changes to **`ci-craft`** (`bilalabic/ci-craft`) are documented in t
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.0] - 2026-12-22
+
+### Added
+
+- **Unified closed-loop CLI (`skills/ci-craft/scripts/ci-craft.mjs` + `bin: ci-craft`) & `17` modular `scripts/lib/*.mjs` engines:** Consolidates diagnosis, causal planning, work-graph coordination, and diff verification into one zero-dependency CLI (`--format json|compact|md|sarif`) while keeping `audit-ci.mjs`, `profile-ci.mjs`, `analyze-tests.mjs`, and `calc-breakeven.mjs` as 100% backward-compatible thin wrappers:
+  - `plan` — one-shot 4-way causal ROI synthesis (`simulateDagDelta` counterfactual ranking on `merge_blocking_wall_sec`, slack-shadow detection, and `<= 2` cited H2 `context_slices[]`), cutting initial CLI turns from `6` to `1` (`-83.33%`), cold P50 latency by `3.28×` (`555.15ms → 169.43ms`), and payload tokens by `-64.12%` with all `6/6` decision fields preserved.
+  - `diagnose` — unified `C×T×P×O` workspace inventory, static/taint findings, and joined multi-workflow DAG spine (`workspace.mjs`, `workflow-graph.mjs`, `causal-planner.mjs`).
+  - `orchestrate` — single-agent complexity gate (`<= 2` files or `< 1.5×` projected speedup stays single-agent) and Bernstein-disjoint `owns_files[]` parallel wave compiler (`orchestrator.mjs`, eliminating `58.67% → 0.00%` naive parallel file collisions).
+  - `snapshot` & `verify` — deterministic baseline capture and sub-100ms (`66.05ms` P50) 7-guard post-edit diff verifier (`verifier.mjs`: file scope, required branch-protection checks incl. 2-step rename bridges, deploy preservation, `needs:`/`CI Gate` DAG integrity, taint/security regressions, anti-bar-lowering checks, and AST claim verification; `8/8` bad-diff catch rate, `0/3` valid-diff false rejects).
+  - `audit`, `profile`, `tests`, and `calc` — direct subcommand aliases for workflow auditing (`--sarif-file`), CI trace/live profiling, 6-format test timing analysis, and deterministic breakeven/flake/bench math.
+- **YAML 1.2 Line-AST, GitHub Actions expression & cross-job taint engine (`yaml-lite.mjs`, `expr-gha.mjs`, `workflow-graph.mjs`, `taint.mjs`, `rules-gha.mjs`, `rules-gitlab.mjs`):** Parses anchors/aliases, merge keys (`<<:`), GitLab `!reference`, `fromJSON`, explicit `?` mapping keys, local composite actions, reusable `workflow_call` inputs/outputs, cross-step `$GITHUB_OUTPUT` / `$GITHUB_ENV` writes, cross-job `needs.*.outputs` taint propagation, DAG cycles, dangling `needs:`, and fail-closed `CI Gate` aggregators (`0` AST divergences vs. `yaml@2` across `96` YAML files; `36/36` adversarial torture corpus recall up from `12/36`, `0/6` benign control false positives).
+- **Zero-container composite GitHub Action (`action.yml`):** Enables `uses: bilalabic/ci-craft@v2.0.0` on `ubuntu-slim` or standard Node 24 runners in `<1s` with `command: audit|plan|verify|orchestrate`, `$GITHUB_STEP_SUMMARY` Markdown reports, `exit-code` / `findings-count` / `verdict` / `report-path` outputs, and optional `sarif-file` export for GitHub Code Scanning.
+- **4-axis head-to-head benchmark & 16-vector fuzz harness (`tests/torture-and-ab-bench.mjs`, `npm run bench:v2`):** Reproducible A/B harness comparing tagged `v1.2.0` (`45161f0`) against `v2.0.0` across adversarial torture recall, ACI turn/token/latency efficiency, parallel wave safety & 7-guard `verify`, cold CLI throughput (`2.67×` faster on 2-workflow repos at `89.12ms` P50; `6.53×` faster on 20-workflow/400-file monorepos at `115.45ms` P50), `20/20` SHA-256 output determinism, and `16` malformed-input fuzz vectors (`FZ01..FZ16`).
+- **Expanded behavioral & trigger evaluations (`evals/`):** Expanded `evals/triggers.json` to **`48`** prompts (`20` positive, `12` borderline, `16` negative in a `24/24` train/test split) and `evals/evals.json` to **`12`** tasks (`41` fixture files, `59` outcome strings + `13` protocol strings, **`74`** deterministic checks: `67` outcome + `7` protocol; `12/12` `run-graders.mjs --self-test`).
+
+### Changed
+
+- **Streamlined `SKILL.md` & H2 slice-level progressive disclosure (`slices.mjs`):** Rewrote `skills/ci-craft/SKILL.md` in plain imperative prose (`85` lines, `-43.2%` vs. `v1.0.0`, `2,504 / 3,300` conservative tokens) stating the engineering rationale behind each rule, delegating `C×T×P×O` classification and causal ranking to `ci-craft.mjs plan`, and loading at most **`2` H2 `context_slices[]`** (`{ file, start_line, end_line }` across `34` indexed H2 sections in the `8` `references/*.md` guides) instead of whole files.
+- **Documentation & editorial SVGs:** Updated `README.md`, `docs/architecture.md`, `docs/installation.md`, `docs/benchmarks.md`, `CONTRIBUTING.md`, `SECURITY.md`, and `docs/assets/{architecture,benchmarks}-{dark,light}.svg` for the `32`-file skill tree, unified `ci-craft.mjs` CLI, composite `action.yml`, YAML 1.2 Line-AST taint engine, and 4-axis benchmark report.
+
+### Fixed
+
+- **YAML parser duplicate-key & BOM edge cases (`FZ04`, `FZ07`):** Fixed duplicate mapping-key shadowing (`FZ04`) and UTF-8 / UTF-16 BOM handling (`FZ07`) uncovered by the 16-vector fuzz suite (`0` crashes and `0` silent blindness bugs across `80` fuzz runs).
+- **Eval grader false negatives (`evals/graders/run-graders.mjs`, `evals/evals.json`):**
+  - Added per-check `scope` (`all` default, or `code` = non-diff fenced blocks only) on `T01-D3`, `T05-D1..D3`, and `T09-D3` so reports quoting removed `permissions: write-all` or `--yolo` in prose no longer false-fail.
+  - Narrowed `T03-D6` to `Measured-CI-Live` used as an active label so negated prose ("this is not `Measured-CI-Live`") passes, and widened `T08-D1` offline refusal phrasing.
+  - Added `protocol.response_language: "en"` with non-English prose `warnings[]` (English stopword ratio `< 0.08`) and expanded `--self-test` coverage.
+
+### Security
+
+- **Cross-step & cross-job taint tracking + post-edit 7-guard diff verification:** Tracks untrusted event inputs across `$GITHUB_OUTPUT`, `$GITHUB_ENV`, `needs.*.outputs`, reusable `workflow_call` boundaries, and local composite actions, while `ci-craft.mjs verify` rejects newly introduced `${{ }}` script injections, weakened `continue-on-error: true` gates, deleted or `.skip`ped tests, `sleep()` padding, orphaned required checks, and footnote-spoofed numeric claims.
+- **Hardened composite GitHub Action (`action.yml`):** Passes all action inputs via `env:` with strict `case` allowlists (`command`, `format`, `fail-on-error`) and `set -f` glob-disabled array tokenization (zero shell `eval`).
+
 ## [1.2.0] - 2026-12-07
 
 ### Added
@@ -18,7 +51,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
-- **Tighter skill core & `<= 2` refs/task default:** Compressed `skills/ci-craft/SKILL.md` to **`100` lines / `7,077` B** (`-4.2%` vs. `v1.1.0`, `-42.6%` vs. `v1.0.0`) and all `9` distributed Markdown files to **`641` lines / `40,476` B** (`-3.8%` vs. `v1.1.0`, `-26.5%` vs. `v1.0.0`).
+- **Tighter skill core & `<= 2` refs/task default:** Compressed `skills/ci-craft/SKILL.md` to **`100` lines** (`-4.2%` vs. `v1.1.0`, `-42.6%` vs. `v1.0.0`) and all `9` distributed Markdown files to **`641` lines** (`-3.8%` vs. `v1.1.0`, `-26.5%` vs. `v1.0.0`).
 - **Refreshed `assets/baseline.json` & `references/platform-baseline.md` (`2026-12-07`):** Updated runner lifecycle (`ubuntu-26.04*`, `xcode-27*` GA; `ubuntu-22.04` and `macos-15` deprecated; `macos-13/14` retired), Cache v2 retention/overage limits, runtime EOLs (Node `20/25`, Python `3.9/3.10`, Go `1.24/1.25`, PostgreSQL `14`, Java non-LTS, `gradle/build-cache-node` EOL `2026-12-31`), npm OIDC publishing note, and `16` verified security advisory entries (incl. `trivy-action` and AI-agent workflow actions).
 - **Documentation & SVG refresh:** Pointed README Release badge to GitHub's `releases/latest`; replaced the zero-finding sample snippet with a real `r5-rounding-tax.json` profile (`183s` exec → `6 min` billed, `49.17%` rounding waste) and actionable sample audit excerpt; expanded live dogfooding CI table to all `N = 5` completed runs (`p50 = 52s`, `$0.0176`/run avg modeled private-list eq., `$0.00` public actual); added Gemini CLI `--consent`, `npm run check`, and `gh skill install --pin` notes; updated `docs/assets/benchmarks-{dark,light}.svg` and `architecture-{dark,light}.svg` headlines, phase labels, and `N = 11` fixture metrics.
 - **Tier-A verifier commands:** Updated `pinact` command to `pinact run --check --verify-comment` (with `--fix=false --no-api` for offline runs since `--fix` defaults true in `v5.0.2`), added `poutine`, and clarified `zizmor .` vs. `--offline`.
@@ -45,7 +78,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
-- **Skill compression & 4-phase workflow:** Replaced rigid 7-step prose with **4 workflow phases** (*Inspect & Measure → Plan & Price → Apply & Verify → Re-measure & Report*) separating hard safety invariants from engineering judgment, cutting `SKILL.md` by **`-40.1%`** (`266 L / 12,331 B → 148 L / 7,389 B`) and all `9` distributed Markdown files to `42,080 B` (`-23.6%` incl. new `mobile-ci.md`; `-28.1%` across the original `8` `.md` files) while tightening CI caps (`SKILL.md <= 250 L / <= 3,300 B/2.8 tok`).
+- **Skill compression & 4-phase workflow:** Replaced rigid 7-step prose with **4 workflow phases** (*Inspect & Measure → Plan & Price → Apply & Verify → Re-measure & Report*) separating hard safety invariants from engineering judgment, cutting `SKILL.md` by **`-40.1%`** (`266` → `148` lines) while tightening CI caps (`SKILL.md <= 250 L / <= 3,300 B/2.8 tok`).
 - **Expanded trigger routing `description` (`867/1,024` chars):** Improves positive recall across Docker/BuildKit caching, JUnit/Playwright timing analysis, merge queues, macOS/ARM64 runners, and Buildkite/CircleCI while sharpening negative boundaries.
 - **Upgraded static validator & test harness (`tests/validate-skill.mjs`, `11 → 13` checks; `tests/scripts.test.mjs`, `41 → 67` tests across `9` suites; `tests/benchmark-fixtures.mjs`, `41 → 42` checks):** Validates Markdown and HTML (`src`/`srcset`/`href`) exact-case links across repo `.md` files, enforces `owner/repo@<40-hex>` SHA binding on `.github/workflows/*.yml`, verifies text files incl. `.svg` UTF-8/LF encoding plus XML & GitHub Camo safety (Check #12), and checks `assets/baseline.json` + `evals/*.json` schema integrity (Check #13).
 - **Dynamic release badge & UX docs (`README.md`, `docs/installation.md`, `docs/architecture.md`, `docs/benchmarks.md`, `CONTRIBUTING.md`):** Switched to dynamic Shields.io GitHub release badge; documented `Node >= 22.20` / `npx.cmd`, tag-first (`gh skill`) vs. `main`-first (`npx skills`) resolution, Claude Code `/ci-craft:ci-craft` namespace, `gh skill update --unpin`, safe non-nesting manual copies, `skills-lock.json` cleanup, `audit-ci.mjs` exit codes (`0`/`1`/`2`) & `-h`, sample offline audit output, all 4 chart provenance labels in `alt` text, and live CI run `47646495152` (`52s`).
@@ -89,6 +122,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Self-dogfooding CI workflow (`.github/workflows/ci.yml`):** SHA-pinned actions, `permissions: { contents: read }`, PR concurrency cancellation, `timeout-minutes` on every job, checksum-verified `actionlint`, `zizmor` security scan, and `ubuntu-slim` `ci-gate` aggregator.
 - **Governance & research archive:** `LICENSE` (`Apache-2.0`), `README.md`, `CONTRIBUTING.md`, `SECURITY.md`, `.editorconfig`, `.gitattributes`, `.gitignore`, and Phase 1/2 research archive in `docs/research/` (local workstation paths redacted to portable tokens).
 
+[2.0.0]: https://github.com/bilalabic/ci-craft/compare/v1.2.0...v2.0.0
 [1.2.0]: https://github.com/bilalabic/ci-craft/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/bilalabic/ci-craft/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/bilalabic/ci-craft/releases/tag/v1.0.0

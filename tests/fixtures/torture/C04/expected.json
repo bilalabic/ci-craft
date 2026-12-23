@@ -1,0 +1,16 @@
+{
+  "id": "C04",
+  "category": "C",
+  "description": "CI Gate (if: always()) missing newly added e2e job from needs:",
+  "must_detect": true,
+  "expect": {
+    "file": ".github/workflows/ci.yml",
+    "any_rule_family": [
+      "GATE-INCOMPLETE"
+    ],
+    "any_rule_ids": [
+      "GHA-GATE-INCOMPLETE"
+    ],
+    "min_findings": 1
+  }
+}

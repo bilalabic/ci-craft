@@ -1,0 +1,20 @@
+{
+  "id": "D06",
+  "category": "D",
+  "description": "issue_comment without author_association running actions/cache/save@v6",
+  "must_detect": true,
+  "expect": {
+    "file": ".github/workflows/ci.yml",
+    "any_rule_family": [
+      "LOW-TRUST-CACHE",
+      "ISSUE-COMMENT"
+    ],
+    "any_rule_ids": [
+      "GHA-LOW-TRUST-CACHE-WRITE",
+      "GHA-ISSUE-COMMENT-CACHE-POISON",
+      "GHA-ISSUE-COMMENT-UNSAFE"
+    ],
+    "min_findings": 1,
+    "line": 21
+  }
+}

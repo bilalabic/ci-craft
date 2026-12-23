@@ -1,0 +1,22 @@
+# Licensed under the Apache License, Version 2.0 (see root LICENSE).
+name: Comment Cache Poison
+on:
+  issue_comment:
+    types: [created]
+permissions:
+  contents: read
+concurrency:
+  group: ic-cache-${{ github.event.issue.number }}
+  cancel-in-progress: true
+jobs:
+  warm:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/cache/save@8b402f58a84540c8b491a91e594a4576fec3d7a3 # v6.1.0
+        with:
+          path: ~/.npm
+          key: npm-shared-cache-v1

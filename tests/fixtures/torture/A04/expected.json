@@ -1,0 +1,21 @@
+{
+  "id": "A04",
+  "category": "A",
+  "description": "Multiline static EOF $GITHUB_OUTPUT taint into downstream run:",
+  "must_detect": true,
+  "expect": {
+    "file": ".github/workflows/ci.yml",
+    "any_rule_family": [
+      "TAINT-STEP",
+      "EXPR-INJECTION",
+      "GITHUB-ENV"
+    ],
+    "any_rule_ids": [
+      "GHA-TAINT-STEP-OUTPUT",
+      "GHA-EXPR-INJECTION",
+      "GHA-GITHUB-ENV-INJECTION"
+    ],
+    "min_findings": 1,
+    "line": 27
+  }
+}

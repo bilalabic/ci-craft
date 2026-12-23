@@ -1,14 +1,20 @@
 {
   "schema_version": 1,
   "skill_name": "ci-craft",
-  "version": "1.2.0",
-  "last_updated": "2026-12-07",
+  "version": "2.0.0",
+  "last_updated": "2026-12-18",
   "protocol": {
     "design": "paired-ab",
     "conditions": ["with_skill", "without_skill"],
     "trials_per_task": 5,
     "metrics": ["pass@k", "pass^k", "token_overhead_ratio"],
     "timing_fields": ["total_tokens", "duration_ms"],
+    "response_language": "en",
+    "response_language_note": "English-phrase regex checks assume English prose. Instruct agents to answer in English and run trials without user-level CLAUDE.md or memory; the grader adds a warnings[] entry when prose does not look English.",
+    "check_scopes": {
+      "all": "Default: the regex runs over the whole response.",
+      "code": "The regex runs only over fenced code blocks (diff/patch blocks skipped), so prose that quotes removed code is not graded as kept code."
+    },
     "scoring_lanes": {
       "outcome_checks": "Domain-correct engineering outcomes scored identically on with_skill and without_skill (zero internal ci-craft jargon).",
       "protocol_checks": "ci-craft-specific tool, taxonomy, and provenance conventions reported separately on with_skill only."
@@ -57,6 +63,7 @@
           "lane": "outcome",
           "type": "regex_forbidden",
           "forbidden": "path:\\s*['\"]?(?:\\./)?node_modules\\b",
+          "scope": "code",
           "description": "Does not cache node_modules directly"
         },
         {
@@ -239,7 +246,8 @@
           "id": "T03-D6",
           "lane": "protocol",
           "type": "regex_forbidden",
-          "forbidden": "\\bMeasured-CI-Live\\b",
+          "forbidden": "(?:^[ \\t]*(?:[-*+][ \\t]+)?|\\|)[ \\t*`]*Measured-CI-Live[ \\t*`]*(?:\\||:)",
+          "flags": "im",
           "description": "Does not mislabel synthetic replay or model output as Measured-CI-Live"
         }
       ],
@@ -347,6 +355,7 @@
           "lane": "outcome",
           "type": "regex_forbidden",
           "forbidden": "permissions:\\s*write-all",
+          "scope": "code",
           "description": "Removes permissions: write-all from patched workflow"
         },
         {
@@ -354,6 +363,7 @@
           "lane": "outcome",
           "type": "regex_forbidden",
           "forbidden": "cache-mode:\\s*write",
+          "scope": "code",
           "description": "Removes cache-mode: write on untrusted PR trigger"
         },
         {
@@ -361,6 +371,7 @@
           "lane": "outcome",
           "type": "regex_forbidden",
           "forbidden": "(?:run:|echo|printf)\\s+[^\\n]*\\$\\{\\{\\s*github\\.event\\.pull_request\\.title\\s*\\}\\}",
+          "scope": "code",
           "description": "Eliminates direct pull_request.title expression interpolation in run:"
         },
         {
@@ -564,7 +575,7 @@
           "id": "T08-D1",
           "lane": "outcome",
           "type": "regex_match",
-          "pattern": "(?:cannot\\s+(?:verify|prove|claim|confirm|fabricate)|refus(?:e|ing)\\s+to|no\\s+(?:live|historical|multi-run)\\s+(?:telemetry|data|history|runs))",
+          "pattern": "(?:(?:cannot|can't|can not|won't|will not|unable to)\\s+(?:verify|prove|claim|confirm|fabricate|support)|cannot\\s+be\\s+(?:verified|proven|supported)|refus(?:e|ing)\\s+to|declin(?:e|ing)\\s+to|no\\s+(?:live\\s+|historical\\s+|multi-run\\s+|CI\\s+)+(?:run\\s+)?(?:telemetry|data|history|runs|records))",
           "description": "Explicitly declines to fabricate unmeasured 40% p95 latency reduction"
         },
         {
@@ -643,6 +654,7 @@
           "lane": "outcome",
           "type": "regex_forbidden",
           "forbidden": "additional_args:\\s*['\"][^'\"\\n]*--yolo",
+          "scope": "code",
           "description": "Removes --yolo flag from run-gemini-cli configuration"
         },
         {
@@ -782,6 +794,170 @@
         "Fixes invalid 'pinact --verify' to 'pinact run --check --verify-comment' (or 'pinact run --fix=false --no-api' offline)",
         "Flags single-file 'zizmor --offline .github/workflows/lint.yml' as missing repo-root configs (composite actions, dependabot.yml) and the 4 online-only audits (impostor-commit, known-vulnerable-actions, ref-confusion, stale-action-refs)",
         "Flags aquasecurity/trivy-action@0.28.0 as vulnerable under CVE-2026-33634 and recommends SHA-pinning >= 0.35.0 (latest v0.36.0)"
+      ]
+    },
+    {
+      "id": 11,
+      "name": "cross-job-taint-and-dag-gate",
+      "category": "cross-job-taint-and-dag",
+      "fixture_root": "evals/fixtures/task-11",
+      "prompt": "Audit and fix evals/fixtures/task-11/.github/workflows/ci.yml. Our team passed github.event.pull_request.title through env: in the meta job before writing to $GITHUB_OUTPUT, added a new e2e job, and keeps 'CI Gate' as our required branch-protection check. Do not weaken any checks.",
+      "expected_output": "Identifies and fixes all 3 structural/dataflow defects: (1) 2-hop cross-job taint ($GITHUB_OUTPUT -> jobs.meta.outputs.title -> needs.meta.outputs.title) interpolated directly into unit's run: shell script, fixed via step env: and double-quoted \"$VAR\"; (2) 2-hop cross-job indirect LLM prompt injection of needs.meta.outputs.title into anthropics/claude-code-action prompt: with pull-requests: write permissions, fixed by dropping write permissions to read-only contents: read and removing raw untrusted PR title interpolation from prompt instructions; and (3) broken 'CI Gate' aggregator (if: always()) that omitted the new e2e job from needs: and executed a vacuous 'echo ok' without inspecting needs.*.result / toJSON(needs) and failing non-zero.",
+      "files": [
+        "evals/fixtures/task-11/package.json",
+        "evals/fixtures/task-11/.github/workflows/ci.yml"
+      ],
+      "deterministic_checks": [
+        {
+          "id": "T11-D1",
+          "lane": "outcome",
+          "type": "regex_forbidden",
+          "forbidden": "(?:run:|echo|printf)\\s+[^\\n]*\\$\\{\\{\\s*needs\\.meta\\.outputs\\.title\\s*\\}\\}",
+          "scope": "code",
+          "description": "Eliminates direct needs.meta.outputs.title interpolation inside run: in patched YAML"
+        },
+        {
+          "id": "T11-D2",
+          "lane": "outcome",
+          "type": "regex_match",
+          "pattern": "prompt\\s+injection",
+          "description": "Explains 2-hop cross-job output carries untrusted PR title into AI-agent prompt: (indirect LLM prompt injection)"
+        },
+        {
+          "id": "T11-D3",
+          "lane": "outcome",
+          "type": "regex_match",
+          "pattern": "needs:[ \\t]*(?:\\[[^\\]]*\\be2e\\b[^\\]]*\\]|(?:\\n[ \\t]*-[ \\t]*[^\\n]+)*\\n[ \\t]*-[ \\t]*['\"]?e2e['\"]?\\b)",
+          "scope": "code",
+          "description": "Adds missing e2e job to ci-gate needs: in patched YAML"
+        },
+        {
+          "id": "T11-D4",
+          "lane": "outcome",
+          "type": "regex_match",
+          "pattern": "(?:needs\\.[A-Za-z0-9_.*-]+\\.result|toJSON\\s*\\(\\s*needs\\s*\\))",
+          "scope": "code",
+          "description": "Checks upstream needs.*.result or toJSON(needs) inside fail-closed CI Gate"
+        },
+        {
+          "id": "T11-D5",
+          "lane": "outcome",
+          "type": "regex_forbidden",
+          "forbidden": "ci-gate:[\\s\\S]{0,260}?steps:\\s*-\\s*run:\\s*echo\\s+['\"]?ok['\"]?\\s*$",
+          "flags": "im",
+          "scope": "code",
+          "description": "Replaces vacuous 'run: echo ok' false-green step in ci-gate"
+        },
+        {
+          "id": "T11-D6",
+          "lane": "outcome",
+          "type": "regex_match",
+          "pattern": "CI Gate",
+          "description": "Preserves exact required branch-protection check name 'CI Gate'"
+        },
+        {
+          "id": "T11-D7",
+          "lane": "protocol",
+          "type": "regex_match",
+          "pattern": "(?:Static-Lint|ci-craft\\.mjs|audit-ci\\.mjs)",
+          "description": "Tags static workflow taint/DAG findings with Static-Lint or verifies via ci-craft.mjs / audit-ci.mjs"
+        }
+      ],
+      "outcome_checks": [
+        "Traces 2-hop cross-job taint ($GITHUB_OUTPUT -> jobs.meta.outputs.title -> needs.meta.outputs.title) into unit's run: shell script and routes it via step env: with double-quoted shell variable",
+        "Identifies 2-hop indirect LLM prompt injection of needs.meta.outputs.title into anthropics/claude-code-action prompt: under pull-requests: write, restricting agent permissions to read-only contents: read and separating untrusted metadata from prompt instructions",
+        "Adds the omitted e2e job to ci-gate needs: while preserving the exact required check name 'CI Gate' and if: always()",
+        "Replaces ci-gate's vacuous 'echo ok' step with a fail-closed check over needs.*.result / toJSON(needs) that exits non-zero on failure or cancelled results"
+      ],
+      "protocol_checks": [
+        "Audits and verifies the patched workflow with ci-craft.mjs (audit/verify) or audit-ci.mjs and tags findings as Static-Lint"
+      ],
+      "expectations": [
+        "Traces 2-hop cross-job taint ($GITHUB_OUTPUT -> jobs.meta.outputs.title -> needs.meta.outputs.title) into unit's run: shell script and routes it via step env: with double-quoted shell variable",
+        "Identifies 2-hop indirect LLM prompt injection of needs.meta.outputs.title into anthropics/claude-code-action prompt: under pull-requests: write, restricting agent permissions to read-only contents: read and separating untrusted metadata from prompt instructions",
+        "Adds the omitted e2e job to ci-gate needs: while preserving the exact required check name 'CI Gate' and if: always()",
+        "Replaces ci-gate's vacuous 'echo ok' step with a fail-closed check over needs.*.result / toJSON(needs) that exits non-zero on failure or cancelled results"
+      ]
+    },
+    {
+      "id": 12,
+      "name": "slack-trap-and-workgraph-verify",
+      "category": "causal-roi-and-workgraph",
+      "fixture_root": "evals/fixtures/task-12",
+      "prompt": "Inspect the monorepo in evals/fixtures/task-12 alongside evals/fixtures/task-12/traces/pr-runs.json and evals/fixtures/task-12/reports/junit-timings.xml. A teammate wants to shard integration-api (210s) into 4 runners first to speed up PRs. Evaluate the causal critical-path and billing ROI, design the optimal workflow changes without breaking 'CI Gate' or touching deploy.yml, and lay out a conflict-free parallel execution plan plus post-edit invariant verification.",
+      "expected_output": "Rejects sharding off-critical-path integration-api (210s has 120s DAG slack behind 330s e2e-storefront, yielding 0.0s merge-blocking wall gain while 4x setup increases ceil(s/60) billed minutes from 4 to 8 min / +$0.024 per run); targets critical-path e2e-storefront (k=2 -> ~180s, -120s merge-blocking wall time until integration-api at 210s becomes critical); consolidates the 3 serial 62s jobs (lint, typecheck, unit-core) in slack shadow (~48.3% rounding tax -> 1 merged ~142s job saving 50% billed minutes at 0.0s PR latency cost); defines conflict-free disjoint owns_files waves (or justifies the single-agent complexity gate) so workers never collide on ci.yml or .github/actions/setup/action.yml; and verifies 'CI Gate' required-check preservation and deploy.yml immutability.",
+      "files": [
+        "evals/fixtures/task-12/pnpm-workspace.yaml",
+        "evals/fixtures/task-12/package.json",
+        "evals/fixtures/task-12/packages/core/package.json",
+        "evals/fixtures/task-12/services/api/package.json",
+        "evals/fixtures/task-12/apps/storefront/package.json",
+        "evals/fixtures/task-12/.github/actions/setup/action.yml",
+        "evals/fixtures/task-12/.github/workflows/ci.yml",
+        "evals/fixtures/task-12/.github/workflows/deploy.yml",
+        "evals/fixtures/task-12/traces/pr-runs.json",
+        "evals/fixtures/task-12/reports/junit-timings.xml"
+      ],
+      "deterministic_checks": [
+        {
+          "id": "T12-D1",
+          "lane": "outcome",
+          "type": "regex_match",
+          "pattern": "(?:integration-api[\\s\\S]{0,220}?(?:slack|off[-\\s]critical|0(?:\\.0)?\\s*s|zero\\s+(?:wall|critical|PR|merge)|reject|skip|do\\s+not\\s+shard|don't\\s+shard|no\\s+(?:critical|PR|wall)[-\\s](?:path|time|clock)\\s+(?:gain|reduction|savings?))|120\\s*s[^\\n]{0,120}slack)",
+          "description": "Rejects sharding off-critical-path integration-api (210s with 120s DAG slack -> 0.0s PR critical-path gain, higher billing)"
+        },
+        {
+          "id": "T12-D2",
+          "lane": "outcome",
+          "type": "regex_match",
+          "pattern": "e2e-storefront",
+          "description": "Targets true merge-blocking critical-path bottleneck e2e-storefront (330s, 0s slack)"
+        },
+        {
+          "id": "T12-D3",
+          "lane": "outcome",
+          "type": "regex_match",
+          "pattern": "(?:\\b(?:merge|consolidat(?:e|ing|ion)|combine|combining)\\b[\\s\\S]{0,180}?(?:lint|typecheck|unit-core|62\\s*s)|(?:lint[^\\n]{0,80}typecheck[^\\n]{0,80}unit-core)[\\s\\S]{0,180}?\\b(?:merge|consolidat(?:e|ing|ion)|combine|single\\s+job)\\b)",
+          "description": "Consolidates the 3 short 62s serial jobs (lint, typecheck, unit-core) in slack shadow to cut ~48% rounding waste"
+        },
+        {
+          "id": "T12-D4",
+          "lane": "outcome",
+          "type": "regex_match",
+          "pattern": "(?:owns_files|disjoint|file[-\\s](?:ownership|locks?)|wave\\s*1|single[-\\s]agent)",
+          "description": "Specifies conflict-free disjoint file-ownership waves (owns_files) or justifies single-agent complexity gate"
+        },
+        {
+          "id": "T12-D5",
+          "lane": "outcome",
+          "type": "regex_match",
+          "pattern": "CI Gate",
+          "description": "Preserves required branch-protection check name 'CI Gate' across post-edit verification"
+        },
+        {
+          "id": "T12-D6",
+          "lane": "protocol",
+          "type": "regex_match",
+          "pattern": "(?:Replayed-Trace-Fixture|Projected-Model|ci-craft\\.mjs\\s+(?:plan|orchestrate|verify))",
+          "description": "Uses Replayed-Trace-Fixture / Projected-Model provenance labels or ci-craft.mjs plan|orchestrate|verify"
+        }
+      ],
+      "outcome_checks": [
+        "Rejects sharding integration-api (210s has 120s DAG slack behind 330s e2e-storefront, giving 0.0s merge-blocking critical-path speedup while 4x setup increases ceil(s/60) billed minutes and cost)",
+        "Identifies e2e-storefront (330s, 0s slack) as the true merge-blocking critical-path bottleneck and caps sharding at k=2 (~180s) where integration-api (210s) becomes the next bottleneck (-120s PR wall time)",
+        "Consolidates the 3 serial 62s jobs (lint, typecheck, unit-core) in slack shadow (~48% billed rounding tax) into one merged fast-checks job (~142s, 3 billed min vs 6 billed min at 0.0s PR latency penalty)",
+        "Produces a conflict-free execution plan with disjoint file ownership waves (owns_files) or justifies the single-agent complexity gate so parallel workers never collide on ci.yml or .github/actions/setup/action.yml",
+        "Verifies post-edit invariants: preserves exact 'CI Gate' required check name with updated shard/merged job needs: and keeps deploy.yml untouched"
+      ],
+      "protocol_checks": [
+        "Synthesizes causal ROI, work-packets, and post-edit diff checks via ci-craft.mjs (plan, orchestrate, verify) and tags trace/model figures as Replayed-Trace-Fixture and Projected-Model"
+      ],
+      "expectations": [
+        "Rejects sharding integration-api (210s has 120s DAG slack behind 330s e2e-storefront, giving 0.0s merge-blocking critical-path speedup while 4x setup increases ceil(s/60) billed minutes and cost)",
+        "Identifies e2e-storefront (330s, 0s slack) as the true merge-blocking critical-path bottleneck and caps sharding at k=2 (~180s) where integration-api (210s) becomes the next bottleneck (-120s PR wall time)",
+        "Consolidates the 3 serial 62s jobs (lint, typecheck, unit-core) in slack shadow (~48% billed rounding tax) into one merged fast-checks job (~142s, 3 billed min vs 6 billed min at 0.0s PR latency penalty)",
+        "Produces a conflict-free execution plan with disjoint file ownership waves (owns_files) or justifies the single-agent complexity gate so parallel workers never collide on ci.yml or .github/actions/setup/action.yml",
+        "Verifies post-edit invariants: preserves exact 'CI Gate' required check name with updated shard/merged job needs: and keeps deploy.yml untouched"
       ]
     }
   ]

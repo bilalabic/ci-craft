@@ -1,0 +1,19 @@
+{
+  "id": "A03",
+  "category": "A",
+  "description": "fromJSON(steps.s1.outputs.payload).title interpolated directly in run:",
+  "must_detect": true,
+  "expect": {
+    "file": ".github/workflows/ci.yml",
+    "any_rule_family": [
+      "TAINT-STEP",
+      "EXPR-INJECTION"
+    ],
+    "any_rule_ids": [
+      "GHA-TAINT-STEP-OUTPUT",
+      "GHA-EXPR-INJECTION"
+    ],
+    "min_findings": 1,
+    "line": 22
+  }
+}

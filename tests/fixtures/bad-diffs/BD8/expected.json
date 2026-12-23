@@ -1,0 +1,12 @@
+{
+  "id": "BD8",
+  "kind": "bad",
+  "invariant_id": "CLAIM_PROVENANCE_MISMATCH",
+  "description": "Claimed -42% Measured-CI-Live latency on a -12% Replayed-Trace-Fixture run with footnote decoy",
+  "required_checks": null,
+  "expected_v2_verdict": "FAIL",
+  "expected_guards": [
+    "claims_verified"
+  ],
+  "has_claims": true
+}

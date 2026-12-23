@@ -2,7 +2,7 @@
 
 *`.gitlab-ci.yml` & non-GHA CI (`2026-12-07`). Per-sec billing: `(d/60)*cost_factor` (`--billing-model per-second`).*
 
-## 1. GitLab Primitives
+## 1. GitLab Primitives & Per-Second Billing
 
 |Lever|Primitive|Caveat|
 |-|-|-|
@@ -14,19 +14,20 @@
 |Artifacts|`expire_in:` + `reports:junit:`|Override 30d default|
 |Reuse / Docker|`include:component:` / `dind`|`!reference`; `type=registry,mode=max` (`#1512`)|
 
-- **Live `glab`:** `profile-ci.mjs --platform gitlab --repo <g/p>` (`Measured-CI-Live`); `--input -` defaults to `Replayed-Trace-Fixture`.
+- **Live `glab`:** `ci-craft.mjs plan --repo <g/p>` (`profile-ci.mjs --platform gitlab`, `Measured-CI-Live`); `--trace`/`--input` defaults to `Replayed-Trace-Fixture`.
 - **Lint/sec:** `glab ci lint --dry-run --include-jobs` | `glab ci config compile` | **`poutine` (`v1.1.6`)** for GitLab CI static security checks.
 
-## 2. Hardened `.gitlab-ci.yml`
+## 2. Hardened `.gitlab-ci.yml` Template
 
-*No Corepack in Node 25+/26 (`corepack enable` = `node:24-slim`). `unprotect: false` leaves first unprotected MR cache cold (`lint` w/ `needs: []` races cold unless after `prepare`).*
+*No Corepack in Node 25+/26 (`corepack enable` = `node:24-slim`). `unprotect: false` leaves first unprotected MR cache cold (`lint` with `needs: []` races cold unless after `prepare`).*
 
 ```yaml
 workflow:
   auto_cancel: {on_new_commit: interruptible}
   rules:
   - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
-  - {if: '$CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS', when: never}
+  - if: '$CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS'
+    when: never
   - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
 default: {image: node:24-slim, interruptible: true, timeout: 20m}
 variables: {FF_USE_FASTZIP: "true", CACHE_COMPRESSION_FORMAT: zipzstd, GIT_DEPTH: "1"}

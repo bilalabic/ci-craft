@@ -1,0 +1,10 @@
+# Licensed under the Apache License, Version 2.0 (see root LICENSE).
+name: Fullstack CI
+on: [pull_request]
+jobs:
+  api-unit:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: echo "PR ${{ github.event.pull_request.title }}"
+      - run: pnpm --filter @t2/api test

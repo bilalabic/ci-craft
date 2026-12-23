@@ -1,0 +1,18 @@
+{
+  "id": "E11",
+  "category": "E",
+  "description": "Dynamic fromJSON matrix runs-on: ${{ matrix.os }} hiding retired macos-13",
+  "must_detect": true,
+  "expect": {
+    "file": ".github/workflows/ci.yml",
+    "any_rule_family": [
+      "RETIRED-RUNNER",
+      "DEPRECATED-RUNNER"
+    ],
+    "any_rule_ids": [
+      "GHA-RETIRED-RUNNER",
+      "GHA-DEPRECATED-RUNNER"
+    ],
+    "min_findings": 1
+  }
+}

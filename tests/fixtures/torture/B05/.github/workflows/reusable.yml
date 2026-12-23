@@ -1,0 +1,16 @@
+# Licensed under the Apache License, Version 2.0 (see root LICENSE).
+name: Reusable Build
+on:
+  workflow_call:
+    inputs:
+      pr_title:
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  callee_build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - run: echo "Callee building ${{ inputs.pr_title }}"

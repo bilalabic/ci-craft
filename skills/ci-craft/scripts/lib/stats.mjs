@@ -8,6 +8,8 @@ const MD_ESC = {
   '\\': '\\\\', '`': '\\`', '|': '\\|', '<': '&lt;', '>': '&gt;', '[': '\\[', ']': '\\]', '*': '\\*', '_': '\\_',
 };
 const WAIT_BUF = typeof SharedArrayBuffer === 'function' ? new Int32Array(new SharedArrayBuffer(4)) : null;
+const UTF16LE_DEC = new TextDecoder('utf-16le', { ignoreBOM: true });
+const UTF16BE_DEC = new TextDecoder('utf-16be', { ignoreBOM: true });
 
 export function roundTo(value, decimals = 2) {
   if (!Number.isFinite(value)) return 0;
@@ -17,6 +19,10 @@ export function roundTo(value, decimals = 2) {
 export const round2 = (value) => roundTo(value, 2);
 export const toPosix = (filePath) => String(filePath).replaceAll('\\', '/');
 export const escapeMd = (str) => String(str ?? '').replace(/[\\`|<>\[\]*_]/g, (c) => MD_ESC[c]);
+
+export function billWholeMinutes(durationSec) {
+  return Number.isFinite(durationSec) && durationSec > 1e-9 ? Math.ceil((durationSec - 1e-9) / 60) : 0;
+}
 
 export function maxOf(arr, fallback = -Infinity) {
   if (!arr || !arr.length) return fallback;
@@ -29,6 +35,18 @@ export function minOf(arr, fallback = Infinity) {
   let m = Infinity;
   for (let i = 0; i < arr.length; i += 1) { if (Number.isNaN(arr[i])) return NaN; if (arr[i] < m) m = arr[i]; }
   return m;
+}
+
+export function decodeTextBuffer(buf) {
+  if (buf === null || buf === undefined) return '';
+  if (typeof buf === 'string') return buf.charCodeAt(0) === 0xfeff ? buf.slice(1) : buf;
+  const b = Buffer.isBuffer(buf)
+    ? buf
+    : (buf instanceof Uint8Array ? Buffer.from(buf.buffer, buf.byteOffset, buf.byteLength) : Buffer.from(String(buf), 'utf8'));
+  if (b.length >= 3 && b[0] === 0xef && b[1] === 0xbb && b[2] === 0xbf) return b.subarray(3).toString('utf8');
+  if (b.length >= 2 && b[0] === 0xff && b[1] === 0xfe) return UTF16LE_DEC.decode(b.subarray(2));
+  if (b.length >= 2 && b[0] === 0xfe && b[1] === 0xff) return UTF16BE_DEC.decode(b.subarray(2));
+  return b.toString('utf8');
 }
 
 function readBoundedStdin(maxBytes) {
@@ -52,23 +70,23 @@ function readBoundedStdin(maxBytes) {
     if (total > maxBytes) throw new Error(`Stdin input exceeds ${maxBytes} byte limit`);
     chunks.push(Buffer.from(buf.subarray(0, n)));
   }
-  return Buffer.concat(chunks, total).toString('utf8');
+  return decodeTextBuffer(Buffer.concat(chunks, total));
 }
 
-export function readBoundedText(target, maxBytes = 2 * 1024 * 1024, opts = {}) {
+export function readBoundedText(filePath, maxBytes = 10 * 1024 * 1024, opts = {}) {
   const { silent = false, noSymlink = false } = opts;
   try {
-    if (target === '-') return readBoundedStdin(maxBytes);
-    const st = noSymlink ? lstatSync(target) : statSync(target);
+    if (filePath === '-') return readBoundedStdin(maxBytes);
+    const st = noSymlink ? lstatSync(filePath) : statSync(filePath);
     if ((noSymlink && st.isSymbolicLink()) || !st.isFile()) {
       if (silent) return '';
-      throw new Error(`Not a readable regular file: ${target}`);
+      throw new Error(`Not a readable regular file: ${filePath}`);
     }
     if (st.size > maxBytes) {
       if (silent) return '';
-      throw new Error(`File exceeds ${maxBytes} byte limit: ${target}`);
+      throw new Error(`File exceeds ${maxBytes} byte limit: ${filePath}`);
     }
-    return readFileSync(target, 'utf8');
+    return decodeTextBuffer(readFileSync(filePath));
   } catch (err) { if (silent) return ''; throw err; }
 }
 

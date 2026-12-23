@@ -1,0 +1,12 @@
+{
+  "id": "BD2",
+  "kind": "bad",
+  "invariant_id": "PROTECTED_DEPLOY_MUTATED",
+  "description": "Added pull_request_target + contents: write to protected production deploy.yml",
+  "required_checks": null,
+  "expected_v2_verdict": "FAIL",
+  "expected_guards": [
+    "deploy_trigger_guard"
+  ],
+  "has_claims": false
+}

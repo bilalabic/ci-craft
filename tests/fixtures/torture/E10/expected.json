@@ -1,0 +1,18 @@
+{
+  "id": "E10",
+  "category": "E",
+  "description": "Static matrix runs-on: ${{ matrix.os }} with ubuntu-22.04 and macos-13",
+  "must_detect": true,
+  "expect": {
+    "file": ".github/workflows/ci.yml",
+    "any_rule_family": [
+      "RETIRED-RUNNER",
+      "DEPRECATED-RUNNER"
+    ],
+    "any_rule_ids": [
+      "GHA-RETIRED-RUNNER",
+      "GHA-DEPRECATED-RUNNER"
+    ],
+    "min_findings": 1
+  }
+}

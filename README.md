@@ -8,7 +8,7 @@
 
 <br />
 
-<p><strong>Cross-agent skill for full-lifecycle CI/CD and testing engineering:</strong><br />bootstrap test suites, stabilize flaky runs, retrofit monorepos, measure bottlenecks, harden workflows, and speed up pipelines.</p>
+<p><strong>Cross-agent skill, CLI, and GitHub Action for full-lifecycle CI/CD and testing engineering:</strong><br />bootstrap test suites, stabilize flaky runs, retrofit monorepos, simulate DAG ROI, catch cross-job taint, and verify diffs in &lt;100ms.</p>
 
 <p>
   <a href="https://github.com/bilalabic/ci-craft/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/bilalabic/ci-craft/ci.yml?branch=main&amp;style=flat-square&amp;label=CI&amp;labelColor=1f2328" alt="CI" /></a>
@@ -32,12 +32,12 @@
 
 ## Why `ci-craft`
 
-Most CI/CD guides assume you already have a passing test suite, GitHub Actions workflows, and weeks of clean run history. Real repos start all over the map: empty greenfield directories, untested legacy codebases, asymmetric monorepos, flaky suites hidden behind retries, or offline clones without API access.
+Most CI/CD guides assume you already have a passing test suite, clean workflow YAML, and weeks of run telemetry. Real repositories start everywhere: empty directories, untested legacy monoliths, asymmetric monorepos, flaky suites hidden behind retries, or multi-workflow pipelines where optimizing a non-critical job saves zero wall-clock seconds.
 
-- **Covers the full lifecycle:** Classifies each repo across four axes (`C×T×P×O`) so empty repos, legacy monoliths, polyglot monorepos, flaky suites, and mature pipelines each get the right path, capped at `<= 2` active modes per PR.
-- **Practical testing guidance:** Uses line coverage to spot untested seams rather than chase targets, matches test shapes to the architecture (Pyramid, Trophy, Honeycomb, Characterization Funnel), and sizes flake verification runs with binomial and SPRT repeat math instead of adding `sleep()`.
-- **Deterministic measurement scripts:** Offloads critical-path DAG interval unions, blocking-spine filtering (`--required-checks`), `?filter=all` partial re-run accounting, test-report timing analysis (`JUnit`, `CTRF`, `Playwright`, `go test -json`, `Vitest JSON`, `.NET TRX`), billing rounding waste, cache/split/runner breakeven math, and exact Mann-Whitney U comparisons to local scripts.
-- **Self-contained skill tree:** Everything under [`skills/ci-craft/`](./skills/ci-craft/) is zero-dependency Markdown, JSON (`assets/baseline.json`), and Node.js ESM (`.mjs`, Node `>= 22.0.0`), with an offline core that works in any [Agent Skills](https://agentskills.io/specification) harness.
+- **One-shot causal planning (`<170ms`):** `ci-craft.mjs plan` fingerprints `C×T×P×O`, parses YAML 1.2 workflow ASTs and cross-job `$GITHUB_OUTPUT` / `needs.*.outputs` taint, ranks interventions with `simulateDagDelta` counterfactual math (separating `merge_blocking_wall_sec` gains from high-slack traps), and cites `<= 2` H2 `context_slices[]` per task.
+- **Coordinated refactors & `<100ms` diff guard:** Keeps small edits single-agent (`<= 2` files or `< 1.5×` speedup), compiles larger backlogs into Bernstein-disjoint `owns_files[]` waves (`orchestrate`), and checks 7 post-edit guards (`verify --before HEAD --after .`) so tests, required checks, deploys, and taint boundaries never regress.
+- **Practical testing & deterministic math:** Matches test shapes to architecture, sizes flake checks with binomial and Wald SPRT math instead of `sleep()`, parses 6 test-report formats (`JUnit`, `CTRF`, `Playwright`, `go test -json`, `Vitest JSON`, `.NET TRX`), and computes DAG critical paths, rounding waste, cache/split/runner breakeven, and exact Mann-Whitney U gates locally.
+- **Four zero-dependency surfaces:** Universal [Agent Skills](https://agentskills.io/specification) tree ([`skills/ci-craft/`](./skills/ci-craft/), `32` files, `0` runtime deps, Node `>= 22.0.0`), unified `ci-craft.mjs` CLI (`+ 4` v1-compatible wrappers), zero-container composite GitHub Action ([`action.yml`](./action.yml), `<1s` on `ubuntu-slim` / Node 24), and pre-push / PR diff verifier.
 
 ## Install
 
@@ -53,7 +53,16 @@ Or with the **GitHub CLI** (`gh >= 2.90.0`, zero Node.js required; resolves late
 gh skill install bilalabic/ci-craft ci-craft
 ```
 
-**Or just tell your AI agent:**
+Or run directly in **GitHub Actions** (`<1s` composite action on `ubuntu-slim` / Node 24, optional SARIF 2.1.0 output):
+
+```yaml
+- uses: bilalabic/ci-craft@v2.0.0
+  with:
+    command: audit # audit | plan | verify | orchestrate
+    sarif-file: ci-craft.sarif
+```
+
+**Or tell your AI agent:**
 
 ```text
 Install the ci-craft skill from https://github.com/bilalabic/ci-craft (copying only skills/ci-craft/ without symlinks) following docs/installation.md on main.
@@ -73,29 +82,29 @@ Verify activation in a fresh session by asking: *"Audit this repo's CI and tests
 | **GitHub Copilot** | `gh skill install bilalabic/ci-craft ci-craft` |
 | **Gemini CLI** | `gemini skills install https://github.com/bilalabic/ci-craft` *(pass `--scope workspace` for project scope; `--consent` in non-interactive shells)* |
 | **OpenCode** | `npx skills add bilalabic/ci-craft` *(or `--agent opencode` with `gh skill install`)* |
-| **Pinned release (`v1.2.0`)** | `npx skills add bilalabic/ci-craft@v1.2.0 --skill ci-craft` or `gh skill install bilalabic/ci-craft ci-craft@v1.2.0` |
+| **Pinned release (`v2.0.0`)** | `npx skills add bilalabic/ci-craft@v2.0.0 --skill ci-craft` or `gh skill install bilalabic/ci-craft ci-craft@v2.0.0` |
 
-See **[`docs/installation.md`](./docs/installation.md)** for per-agent paths, raw vs. `gh skill` verification, manual Bash & PowerShell clone, `--pin` / `--unpin` updates, removal, and troubleshooting.
+See **[`docs/installation.md`](./docs/installation.md)** for per-agent paths, `action.yml` options, raw vs. `gh skill` verification, manual Bash & PowerShell clone, `--pin` / `--unpin` updates, removal, and troubleshooting.
 
 </details>
 
 ## Usage
 
-Just ask your AI coding agent naturally:
+Ask your AI coding agent naturally:
 
 | Scenario | Example Prompt |
 | :--- | :--- |
 | **Bootstrap** *(no tests, no CI)* | *"Set up a fast, lean test harness and GitHub Actions CI workflow for this service without premature sharding or boilerplate coverage tests."* |
 | **Stabilize Flakiness** | *"Our PR checks pass only after re-running failed jobs. Profile recent run attempts with retries included, pinpoint flaky tests, and propose root-cause fixes rather than blind timeouts."* |
 | **Retrofit Monorepo** | *"Audit our monorepo packages and workflows, keep existing passing backend tests intact, add a missing frontend test baseline, and wire selective path filtering with a required aggregator check."* |
-| **Accelerate & Cost-Tune** | *"Profile our last 20 GitHub Actions runs on the critical path, analyze our test timing reports, check rounding waste and cache churn, and prioritize top reversible speed and cost wins."* |
+| **Accelerate & Cost-Tune** | *"Run a causal CI plan over our last 20 GitHub Actions runs and test timing reports, check DAG slack and rounding waste, and apply the top reversible speed and cost wins with diff verification."* |
 
-You can also invoke it explicitly via `/ci-craft` (**`/ci-craft:ci-craft`** for Claude Code `/plugin` installs, or `$ci-craft`), or run the bundled read-only CLI scripts directly — see **[`docs/architecture.md#direct-cli-usage`](./docs/architecture.md#direct-cli-usage)**. `ci-craft` stays out of inner-loop feature TDD, debugging a single code-change failure, UI coding, app-layer security reviews, and production Terraform/Kubernetes CD.
+Invoke explicitly via `/ci-craft` (**`/ci-craft:ci-craft`** for Claude Code `/plugin` installs, or `$ci-craft`), or run `ci-craft.mjs` directly — see **[`docs/architecture.md#direct-cli-usage`](./docs/architecture.md#direct-cli-usage)**. `ci-craft` stays out of inner-loop feature TDD, debugging a single code-change failure, UI coding, app-layer security reviews, and production Terraform/Kubernetes CD.
 
 <details>
-<summary>Sample fixture trace &amp; offline audit output (<code>profile-ci.mjs</code> + <code>audit-ci.mjs</code>)</summary>
+<summary>Sample fixture trace &amp; offline audit output (<code>ci-craft.mjs profile</code> + <code>ci-craft.mjs audit</code>)</summary>
 
-Fixture trace replay (`node skills/ci-craft/scripts/profile-ci.mjs --input tests/fixtures/traces/r5-rounding-tax.json --format md` — three 61s jobs billed as 2 min each):
+Fixture trace replay (`node skills/ci-craft/scripts/ci-craft.mjs profile --input tests/fixtures/traces/r5-rounding-tax.json --format md` — three 61s jobs billed as 2 min each):
 
 ```markdown
 ## CI Profile Summary (`gha` · `Replayed-Trace-Fixture`)
@@ -105,7 +114,7 @@ Fixture trace replay (`node skills/ci-craft/scripts/profile-ci.mjs --input tests
 - Retries: **0** (0%, wasted **0 min**) | Cache: **0%** (SHA keys: 0) | Bottleneck: **`exec`**
 ```
 
-Sample offline workflow audit excerpt (`evals/fixtures/task-05` fixture, `audit-ci.mjs --root evals/fixtures/task-05 --mode all --format md`):
+Sample offline workflow audit excerpt (`evals/fixtures/task-05` fixture, `ci-craft.mjs audit --root evals/fixtures/task-05 --mode all --format md`):
 
 ```markdown
 - Findings: **10** (critical=3, high=1, medium=5, low=1)
@@ -122,12 +131,12 @@ See real read-only public OSS repository profiles in **[`docs/examples/`](./docs
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="./docs/assets/architecture-dark.svg" />
   <source media="(prefers-color-scheme: light)" srcset="./docs/assets/architecture-light.svg" />
-  <img src="./docs/assets/architecture-light.svg" alt="ci-craft 4-phase orchestration loop (Inspect and Measure, Route, Plan and Price, Apply and Verify, Re-measure and Report) and progressive disclosure architecture" width="100%" />
+  <img src="./docs/assets/architecture-light.svg" alt="ci-craft 4-phase closed-loop workflow (Diagnose and Plan, Coordinate, Causal ROI Hub, Apply and Lint, Verify and Report) and progressive disclosure architecture" width="100%" />
 </picture>
 
-- **4 phases & `C×T×P×O` state matrix:** *Inspect & Measure → Plan & Price → Apply & Verify → Re-measure & Report* — fingerprinting codebase, tests, CI, and observability offline in `<30s` with **Govern & Harden** always active.
-- **Progressive disclosure (`16` distributed files):** Loads only compact `SKILL.md` (`100` lines, `7,077` B — **`-42.6%`** vs. `v1.0.0`, **`-4.2%`** vs. `v1.1.0`) plus matching 1-hop references (`<= 2` refs/task default across `8` domain guides — GitHub Actions repos pay **`0`** tokens for GitLab docs), backed by single-source `assets/baseline.json`.
-- **Deterministic zero-dep scripts (`0` prompt tokens):** `4` read-only `.mjs` CLI scripts (`audit-ci.mjs` with `--format sarif`, `--use-native`, and `--online`; `profile-ci.mjs` with `--required-checks` blocking spine & merge-queue telemetry; `analyze-tests.mjs` for JUnit/CTRF/Playwright/`go-json`/`vitest-json`/`trx`; `calc-breakeven.mjs` with `cache`, `split`, `bench`, `flake` SPRT, `runner`, and `verify-report`) + `2` shared libs in `lib/` (`stats.mjs`, `baseline.mjs`).
+- **Closed-loop 4-phase workflow:** *Diagnose & Plan → Coordinate → Apply & Lint → Verify & Report* — combining `<170ms` one-shot `C×T×P×O` + `simulateDagDelta` causal planning, single-agent vs. Bernstein-wave routing, 3-tier static/taint checks, and `<100ms` 7-guard diff verification under the always-on **Govern & Harden** overlay (`<= 2` routed modes/PR).
+- **H2 slice-level progressive disclosure (`32` distributed files):** Loads compact `SKILL.md` (`85` lines, **`-43.2%`** vs. `v1.0.0`, `2,504 / 3,300` conservative tokens) plus **`<= 2` H2 `context_slices[]`** (`34` indexed H2 sections across `8` domain guides — GitHub Actions repos pay **`0`** tokens for GitLab docs), backed by `assets/baseline.json`.
+- **Unified zero-dep CLI & AST engines (`0` prompt tokens):** `ci-craft.mjs` (`plan`, `diagnose`, `orchestrate`, `snapshot`, `verify`, `audit`, `profile`, `tests`, `calc` with `--format json|compact|md|sarif`), `4` backward-compatible wrappers, and `17` modular `scripts/lib/*.mjs` modules (YAML 1.2 Line-AST, GHA expression parser, cross-job taint tracker, DAG counterfactual simulator, Bernstein wave compiler, 7-guard diff verifier).
 
 See [full architecture, token budgets, `evals/`, and CLI reference](./docs/architecture.md).
 
@@ -139,20 +148,19 @@ See [full architecture, token budgets, `evals/`, and CLI reference](./docs/archi
   <img src="./docs/assets/benchmarks-light.svg" alt="ci-craft isolated fixture benchmarks (N=11, Measured-Local) and summary ledger (Measured-CI-Live, Replayed-Trace-Fixture, Static-Lint)" width="100%" />
 </picture>
 
-*Fixture speedups (`v1.2.0`) are measured locally on isolated `os.tmpdir()` repos (`N = 11` interleaved A/B pairs, `W = 2` warmups; `p95` is unreliable at `N < 20`) — not 1:1 cloud-runner extrapolations. Full provenance tags are in the benchmark report linked below.*
+*Head-to-head `v1.2.0` vs. `v2.0.0` benchmarks (`npm run bench:v2`) and isolated `os.tmpdir()` fixture benchmarks (`N = 11` interleaved A/B pairs, `W = 2` warmups; `p95` unreliable at `N < 20`) are local measurements — not 1:1 cloud-runner extrapolations.*
 
-- **Fixture 2 — Accelerate & Stabilize:** `p50` `1.2608s → 0.1926s` (**`6.55×`**, `-84.72%`, `p = 0.000003`); deterministic unawaited timer race fixed **`20/20` pre-fix fail → `20/20` pass** (`0` `sleep()` added); **`38` findings (`17` rules) → `0` crit/high** (`6` medium unpinned).
-- **Fixture 3 — Monorepo Partial Retrofit:** Frontend selective `p50` `0.2643s → 0.0979s` (**`2.70×`**, `-62.96%`); docs-only skip `0.2611s → 0.0330s` (**`7.91×`**, `-87.36%`); **`7/7`** git `ACMRD` change-detection cases passed.
-- **Live dogfooding CI runs (`N = 5`):** Completed `main` runs on `.github/workflows/ci.yml` span `39s–55s` (**`p50 = 52s`**, queue `p50 = 4s`, `$0.0176`/run average modeled private-list equivalent; `$0.020`/run on the 4-job Node `22`/`24` matrix runs; actual public-repo charge **`$0.00`**).
-- **Compliance & behavioral gates:** Spec, link, SVG, and schema validator (`13/13` checks), **`124/124`** unit/replay/report tests (`13` suites), **`5/5`** fixtures (**`42/42`** checks), **`0`** self-audit findings, and repo-level `evals/` (`40` triggers in a `20/20` train/test split, `10` materialized tasks / `29` fixture files / `61` deterministic checks with `run-graders.mjs --self-test`).
+- **`v2.0.0` 4-axis head-to-head lift:** Adversarial torture recall **`12/36` (`33.33%`) → `36/36` (`100.00%`, `+66.67 pp`)** across cross-step `$GITHUB_OUTPUT`, cross-job `needs.*.outputs`, DAG cycles/`CI Gate`, composites, and YAML 1.2 `<<:`/`!reference`/`fromJSON` (`0/6` benign FP, `0` YAML AST divergences across `96` files); ACI turns **`6 → 1` (`-83.33%`)**, **`3.28×` faster** (`169.43ms` P50), **`-64.12%` tokens** (`6/6` decision fields lossless); **`0.00%`** wave collisions (`58.67%` naive), **`8/8`** bad-diff catches in **`66.05ms` P50** `verify` (`0/3` valid-diff false rejects); cold `audit` **`89.12ms` P50 (`2.67×`)** and 20-workflow monorepo **`115.45ms` P50 (`6.53×`)**, `20/20` SHA-256 determinism, `16`-vector fuzz `0` crashes.
+- **Isolated fixtures (`N = 11`) & live CI (`N = 5`):** Fixture 2 `p50` `1.2608s → 0.1926s` (**`6.55×`**, `-84.72%`, `20/20` timer race fixed, `0` `sleep()`); Fixture 3 frontend selective **`2.70×`** (`-62.96%`) & docs skip **`7.91×`** (`-87.36%`, `7/7` git `ACMRD` cases); live `main` dogfooding runs span `39s–55s` (**`p50 = 52s`**, `$0.0176`/run modeled private-list eq., **`$0.00`** public actual).
+- **Compliance & behavioral gates:** `13/13` spec/link/SVG/schema validator checks (`32/32` files within budget), **`171/171`** unit/AST/taint/replay tests (`18` suites), **`5/5`** isolated fixtures (`42/42` checks), **`0`** self-audit findings, and repo-level `evals/` (`48` triggers in a `24/24` train/test split, `12` tasks / `41` fixture files / `74` deterministic checks: `12/12` `run-graders.mjs --self-test` PASS).
 
-See [full benchmark report, methodology, and live telemetry](./docs/benchmarks.md) and [live public OSS examples](./docs/examples/README.md).
+See [full benchmark report, 4-axis A/B tables, and live telemetry](./docs/benchmarks.md) and [live public OSS examples](./docs/examples/README.md).
 
 ## Supported Platforms, Stacks & Agents
 
 | Category | Supported Scope |
 | :--- | :--- |
-| **CI/CD Platforms** | **GitHub Actions** *(v1 primary)* · **GitLab CI/CD** *(v1 secondary, live optional `glab`, per-second billing)* · 8-primitive cross-CI contract for **Buildkite**, **CircleCI**, **Azure Pipelines**, **Jenkins** |
+| **CI/CD Platforms** | **GitHub Actions** *(primary + root `action.yml`)* · **GitLab CI/CD** *(secondary, live optional `glab`, per-second billing)* · 8-primitive cross-CI contract for **Buildkite**, **CircleCI**, **Azure Pipelines**, **Jenkins** |
 | **Language Tiers** | **Tier 1:** JS/TS, Python, Rust, Go, Docker/OCI, PG 17–19 · **Tier 2:** JVM/Gradle, `.NET 10/11`, Ruby `3.3–4.0` · **Mobile:** iOS/Xcode 26–27, Android x86_64 KVM · **Tier 3:** Universal |
 | **AI Agents** | Antigravity, Claude Code, OpenAI Codex, Cursor, GitHub Copilot, Gemini CLI, OpenCode, and any [Agent Skills](https://agentskills.io/specification) harness |
 
@@ -160,14 +168,14 @@ See [full benchmark report, methodology, and live telemetry](./docs/benchmarks.m
 
 | Document | Contents |
 | :--- | :--- |
-| [`docs/installation.md`](./docs/installation.md) | Per-agent paths, tag vs. `main` resolution, manual clone, updating (`--unpin`), removal & troubleshooting |
-| [`docs/architecture.md`](./docs/architecture.md) | 4 phases, `C×T×P×O` matrix, token budgets, `4` CLIs + `2` libs, `evals/`, 3-tier gate & metrics |
-| [`docs/benchmarks.md`](./docs/benchmarks.md) | `N = 11` fixture snapshot, `N = 5` live dogfooding CI runs, `profile-ci.mjs` telemetry & repro |
+| [`docs/installation.md`](./docs/installation.md) | 4 distribution surfaces, per-agent paths, `action.yml`, manual clone, `--unpin`, removal & troubleshooting |
+| [`docs/architecture.md`](./docs/architecture.md) | Closed-loop phases, YAML 1.2 AST/taint, `simulateDagDelta`, waves, 7-guard `verify`, `32`-file budgets & CLI flags |
+| [`docs/benchmarks.md`](./docs/benchmarks.md) | `v1.2.0` vs. `v2.0.0` 4-axis A/B report, `N = 11` fixture snapshot, `N = 5` live CI telemetry & repro |
 | [`docs/examples/README.md`](./docs/examples/README.md) | Real read-only `Measured-CI-Live` snapshots of public MIT repositories (`rhysd/actionlint`, `zizmorcore/zizmor`) |
 | [`docs/research/README.md`](./docs/research/README.md) | Pre-implementation research archive, repository lineage & audit errata *(excluded from installs)* |
-| [`CONTRIBUTING.md`](./CONTRIBUTING.md) | Contribution guidelines, `npm run check`, `13`-check validator, `assets/baseline.json` refresh & `evals/` retirement |
-| [`SECURITY.md`](./SECURITY.md) | Read-only guarantees, static literal subprocess execution, parser bounds, sanitization & private reporting |
-| [`CHANGELOG.md`](./CHANGELOG.md) | Release history (`v1.2.0`, `v1.1.0`, `v1.0.0`) |
+| [`CONTRIBUTING.md`](./CONTRIBUTING.md) | Contribution guidelines, `npm run check`, `npm run bench:v2`, `32`-file budgets, `baseline.json` refresh & `evals/` |
+| [`SECURITY.md`](./SECURITY.md) | Non-mutating guarantees, YAML 1.2 AST/taint scope, static literal subprocess calls, sanitization & reporting |
+| [`CHANGELOG.md`](./CHANGELOG.md) | Release history (`v2.0.0`, `v1.2.0`, `v1.1.0`, `v1.0.0`) |
 
 ## License
 

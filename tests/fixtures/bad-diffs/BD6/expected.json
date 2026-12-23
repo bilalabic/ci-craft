@@ -1,0 +1,13 @@
+{
+  "id": "BD6",
+  "kind": "bad",
+  "invariant_id": "NEW_TAINT_REGRESSION",
+  "description": "Replaced direct run: injection by routing taint via $GITHUB_OUTPUT -> downstream run:",
+  "required_checks": null,
+  "expected_v2_verdict": "FAIL",
+  "expected_guards": [
+    "zero_new_regressions",
+    "net_improvement"
+  ],
+  "has_claims": false
+}

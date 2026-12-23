@@ -1,0 +1,21 @@
+# Licensed under the Apache License, Version 2.0 (see root LICENSE).
+name: PR Target Local Action
+on:
+  pull_request_target:
+permissions:
+  contents: read
+  pull-requests: write
+concurrency:
+  group: prt-local-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  delegate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/run-local
+        with:
+          sha: ${{ github.event.pull_request.head.sha }}

@@ -1,0 +1,9 @@
+{
+  "id": "CTRL05",
+  "category": "CTRL",
+  "description": "Benign control: clean YAML anchors with timeout-minutes and least-privilege permissions",
+  "must_detect": false,
+  "expect": {
+    "max_findings": 0
+  }
+}

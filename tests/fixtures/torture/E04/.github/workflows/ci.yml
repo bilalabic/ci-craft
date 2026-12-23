@@ -1,0 +1,21 @@
+# Licensed under the Apache License, Version 2.0 (see root LICENSE).
+name: CI
+on:
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - run: npm run lint
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    needs: [lint, missing_job]
+    steps:
+      - run: npm test

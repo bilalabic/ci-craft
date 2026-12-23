@@ -1,0 +1,88 @@
+{
+  "id": "T4",
+  "name": "Enterprise 8-Workflow Microservices + Shared Action",
+  "expect_single_agent": false,
+  "backlog_tasks": [
+    {
+      "id": "T4-1",
+      "title": "Harden shared .github/actions/common/action.yml",
+      "write_files": [
+        ".github/actions/common/action.yml"
+      ],
+      "read_files": [],
+      "effort_sec": 20
+    },
+    {
+      "id": "T4-2",
+      "title": "Harden ci-core.yml permissions & actions",
+      "write_files": [
+        ".github/workflows/ci-core.yml"
+      ],
+      "read_files": [
+        ".github/actions/common/action.yml"
+      ],
+      "effort_sec": 22
+    },
+    {
+      "id": "T4-3",
+      "title": "Fix taint in ci-Core & payments share ci-payments.yml",
+      "write_files": [
+        ".github/workflows/ci-payments.yml"
+      ],
+      "read_files": [
+        ".github/actions/common/action.yml"
+      ],
+      "effort_sec": 21
+    },
+    {
+      "id": "T4-4",
+      "title": "Upgrade runners in ci-payments.yml",
+      "write_files": [
+        ".github/workflows/ci-payments.yml"
+      ],
+      "read_files": [],
+      "effort_sec": 19
+    },
+    {
+      "id": "T4-5",
+      "title": "Harden ci-orders.yml & ci-auth.yml",
+      "write_files": [
+        ".github/workflows/ci-orders.yml",
+        ".github/workflows/ci-auth.yml"
+      ],
+      "read_files": [
+        ".github/actions/common/action.yml"
+      ],
+      "effort_sec": 24
+    },
+    {
+      "id": "T4-6",
+      "title": "Fix DAG cycle in ci-auth.yml",
+      "write_files": [
+        ".github/workflows/ci-auth.yml"
+      ],
+      "read_files": [],
+      "effort_sec": 20
+    },
+    {
+      "id": "T4-7",
+      "title": "Harden ci-gateway.yml & e2e-smoke.yml",
+      "write_files": [
+        ".github/workflows/ci-gateway.yml",
+        ".github/workflows/e2e-smoke.yml"
+      ],
+      "read_files": [],
+      "effort_sec": 22
+    },
+    {
+      "id": "T4-8",
+      "title": "Fix nightly-fuzz.yml & npm cooldown in .npmrc",
+      "write_files": [
+        ".github/workflows/nightly-fuzz.yml",
+        ".npmrc"
+      ],
+      "read_files": [],
+      "effort_sec": 20
+    }
+  ]
+}

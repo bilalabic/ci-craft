@@ -5,12 +5,12 @@
     "name": "bilalabic"
   },
   "metadata": {
-    "description": "Cross-agent skill for full-lifecycle CI/CD and automated testing engineering."
+    "description": "Cross-agent CI/CD and automated testing engine with unified causal ROI planning, disjoint multi-agent work-graphs, cross-job taint/DAG analysis, and <100ms post-edit diff verification."
   },
   "plugins": [
     {
       "name": "ci-craft",
-      "description": "Designs, audits, stabilizes, and accelerates CI/CD pipelines and automated test suites across the full repo lifecycle.",
+      "description": "Designs, audits, stabilizes, and accelerates CI/CD pipelines and test suites with one-shot causal ROI planning, conflict-free parallel work-graphs, multi-hop taint/DAG analysis, and <100ms diff verification.",
       "source": "./",
       "strict": false,
       "skills": [

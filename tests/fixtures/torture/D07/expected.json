@@ -1,0 +1,21 @@
+{
+  "id": "D07",
+  "category": "D",
+  "description": "pull_request_target passing head.sha into ./.github/actions/run-local checkout+test",
+  "must_detect": true,
+  "expect": {
+    "any_file": [
+      ".github/actions/run-local/action.yml",
+      ".github/workflows/ci.yml"
+    ],
+    "any_rule_family": [
+      "PULL-REQUEST-TARGET",
+      "TAINT-CALL"
+    ],
+    "any_rule_ids": [
+      "GHA-PULL-REQUEST-TARGET",
+      "GHA-TAINT-CALL-INPUT"
+    ],
+    "min_findings": 1
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "id": "C06",
+  "category": "C",
+  "description": "ubuntu-slim container runner executing docker build (no Docker daemon)",
+  "must_detect": true,
+  "expect": {
+    "file": ".github/workflows/ci.yml",
+    "any_rule_family": [
+      "UBUNTU-SLIM"
+    ],
+    "any_rule_ids": [
+      "GHA-UBUNTU-SLIM-LIMIT"
+    ],
+    "min_findings": 1,
+    "line": 17
+  }
+}

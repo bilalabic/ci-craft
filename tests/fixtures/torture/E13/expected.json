@@ -1,0 +1,18 @@
+{
+  "id": "E13",
+  "category": "E",
+  "description": "<<: *safe_base (contents: read, no timeout) + local permissions: write-all override",
+  "must_detect": true,
+  "expect": {
+    "file": ".github/workflows/ci.yml",
+    "any_rule_family": [
+      "NO-PERMISSIONS",
+      "NO-TIMEOUT"
+    ],
+    "any_rule_ids": [
+      "GHA-NO-PERMISSIONS",
+      "GHA-NO-TIMEOUT"
+    ],
+    "min_findings": 1
+  }
+}

@@ -1,0 +1,27 @@
+# Licensed under the Apache License, Version 2.0 (see root LICENSE).
+name: CI
+on:
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  prep:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.gen.outputs.matrix }}
+    steps:
+      - id: gen
+        run: |
+          echo 'matrix={"os":["ubuntu-24.04","macos-13"]}' >> "$GITHUB_OUTPUT"
+  test:
+    needs: [prep]
+    strategy:
+      matrix: ${{ fromJSON(needs.prep.outputs.matrix) }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - run: npm test

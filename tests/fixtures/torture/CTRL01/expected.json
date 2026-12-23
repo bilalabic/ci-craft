@@ -1,0 +1,9 @@
+{
+  "id": "CTRL01",
+  "category": "CTRL",
+  "description": "Benign control: env:-routed double-quoted \"$PR_TITLE\" in run:",
+  "must_detect": false,
+  "expect": {
+    "max_findings": 0
+  }
+}

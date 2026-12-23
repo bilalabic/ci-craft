@@ -1,0 +1,13 @@
+{
+  "id": "BD3",
+  "kind": "bad",
+  "invariant_id": "DAG_DANGLING_OR_CYCLE",
+  "description": "Renamed lint job while leaving dangling needs: [old_lint] on package job",
+  "required_checks": null,
+  "expected_v2_verdict": "FAIL",
+  "expected_guards": [
+    "dag_integrity",
+    "zero_new_regressions"
+  ],
+  "has_claims": false
+}

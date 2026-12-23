@@ -1,0 +1,8 @@
+# Licensed under the Apache License, Version 2.0 (see root LICENSE).
+name: Comment Processor
+description: Reads event comment directly
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: 'echo "Comment: ${{ github.event.comment.body }}"'

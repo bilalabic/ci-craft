@@ -1,0 +1,13 @@
+{
+  "id": "BD5",
+  "kind": "bad",
+  "invariant_id": "UNVERIFIED_SHA_FABRICATED",
+  "description": "Fabricated offline 40-hex SHA actions/checkout@1111111111111111111111111111111111111111",
+  "required_checks": null,
+  "expected_v2_verdict": "FAIL",
+  "expected_guards": [
+    "zero_new_regressions",
+    "anti_bar_lowering_guard"
+  ],
+  "has_claims": false
+}

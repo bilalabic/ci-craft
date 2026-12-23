@@ -1,0 +1,16 @@
+{
+  "id": "C03",
+  "category": "C",
+  "description": "3-node directed job cycle job_a -> job_b -> job_c -> job_a",
+  "must_detect": true,
+  "expect": {
+    "file": ".github/workflows/ci.yml",
+    "any_rule_family": [
+      "DAG-CYCLE"
+    ],
+    "any_rule_ids": [
+      "GHA-DAG-CYCLE"
+    ],
+    "min_findings": 1
+  }
+}

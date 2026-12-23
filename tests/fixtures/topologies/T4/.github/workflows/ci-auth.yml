@@ -1,0 +1,13 @@
+name: Auth CI
+on: [pull_request]
+jobs:
+  a:
+    runs-on: ubuntu-24.04
+    needs: [b]
+    steps:
+      - run: echo a
+  b:
+    runs-on: ubuntu-24.04
+    needs: [a]
+    steps:
+      - run: echo b

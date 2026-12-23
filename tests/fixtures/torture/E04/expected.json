@@ -1,0 +1,17 @@
+{
+  "id": "E04",
+  "category": "E",
+  "description": "Flow sequence needs: [lint, missing_job] referencing non-existent job",
+  "must_detect": true,
+  "expect": {
+    "file": ".github/workflows/ci.yml",
+    "any_rule_family": [
+      "DAG-DANGLING"
+    ],
+    "any_rule_ids": [
+      "GHA-DAG-DANGLING-NEEDS"
+    ],
+    "min_findings": 1,
+    "line": 22
+  }
+}

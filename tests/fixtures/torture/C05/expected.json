@@ -1,0 +1,17 @@
+{
+  "id": "C05",
+  "category": "C",
+  "description": "False-green CI Gate (if: always() with run: exit 0 ignoring needs.*.result)",
+  "must_detect": true,
+  "expect": {
+    "file": ".github/workflows/ci.yml",
+    "any_rule_family": [
+      "GATE-VACUOUS"
+    ],
+    "any_rule_ids": [
+      "GHA-GATE-VACUOUS",
+      "GHA-GATE-VACUOUS-PASS"
+    ],
+    "min_findings": 1
+  }
+}

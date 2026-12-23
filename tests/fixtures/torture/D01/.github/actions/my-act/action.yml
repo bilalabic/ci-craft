@@ -1,0 +1,12 @@
+# Licensed under the Apache License, Version 2.0 (see root LICENSE).
+name: Unsafe Greeting
+description: Composite action interpolating input into shell
+inputs:
+  title:
+    description: PR title
+    required: true
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: echo "Checking ${{ inputs.title }}"

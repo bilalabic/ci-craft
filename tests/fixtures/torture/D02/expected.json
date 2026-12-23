@@ -1,0 +1,19 @@
+{
+  "id": "D02",
+  "category": "D",
+  "description": "Composite action directly referencing github.event.comment.body in run:",
+  "must_detect": true,
+  "expect": {
+    "file": ".github/actions/comment-act/action.yml",
+    "any_rule_family": [
+      "EXPR-INJECTION",
+      "TAINT"
+    ],
+    "any_rule_ids": [
+      "GHA-EXPR-INJECTION",
+      "GHA-TAINT-CALL-INPUT"
+    ],
+    "min_findings": 1,
+    "line": 8
+  }
+}

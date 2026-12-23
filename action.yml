@@ -1,0 +1,216 @@
+# Licensed under the Apache License, Version 2.0 (see root LICENSE).
+name: 'ci-craft'
+description: 'Zero-dependency CI/CD auditor, causal ROI planner, parallel work-graph compiler, and <100ms diff verifier.'
+author: 'bilalabic'
+branding:
+  icon: 'shield'
+  color: 'blue'
+
+inputs:
+  command:
+    description: "Subcommand to execute: 'audit' | 'plan' | 'verify' | 'orchestrate'."
+    required: false
+    default: 'audit'
+  root:
+    description: 'Target repository workspace path.'
+    required: false
+    default: '.'
+  format:
+    description: "Output report format: 'json' | 'compact' | 'md' | 'sarif'."
+    required: false
+    default: 'md'
+  fail-on-error:
+    description: "Fail the workflow step on blocking findings or guard violations ('true' | 'false')."
+    required: false
+    default: 'true'
+  before:
+    description: "Baseline git ref or snapshot JSON path for 'verify' (for example 'HEAD' or base SHA)."
+    required: false
+    default: 'HEAD'
+  sarif-file:
+    description: 'Optional output file path to write SARIF 2.1.0 JSON for github/codeql-action/upload-sarif.'
+    required: false
+    default: ''
+  required-checks:
+    description: 'Optional comma-separated list of required branch-protection check names.'
+    required: false
+    default: ''
+  args:
+    description: 'Optional extra space-separated CLI flags passed as an argument array without shell eval.'
+    required: false
+    default: ''
+
+outputs:
+  exit-code:
+    description: 'CLI numeric exit code (0 = pass, 1 = input/runtime error, 2 = blocking findings or failed guard).'
+    value: ${{ steps.run-ci-craft.outputs.exit-code }}
+  findings-count:
+    description: 'Count of detected findings, failed verification guards, or planned items.'
+    value: ${{ steps.run-ci-craft.outputs.findings-count }}
+  verdict:
+    description: "High-level execution verdict ('PASS' | 'FAIL' | 'ERROR')."
+    value: ${{ steps.run-ci-craft.outputs.verdict }}
+  report-path:
+    description: 'Filesystem path to the generated ci-craft output report.'
+    value: ${{ steps.run-ci-craft.outputs.report-path }}
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Run ci-craft
+      id: run-ci-craft
+      shell: bash
+      env:
+        INPUT_COMMAND: ${{ inputs.command }}
+        INPUT_ROOT: ${{ inputs.root }}
+        INPUT_FORMAT: ${{ inputs.format }}
+        INPUT_FAIL_ON_ERROR: ${{ inputs.fail-on-error }}
+        INPUT_BEFORE: ${{ inputs.before }}
+        INPUT_SARIF_FILE: ${{ inputs.sarif-file }}
+        INPUT_REQUIRED_CHECKS: ${{ inputs.required-checks }}
+        INPUT_ARGS: ${{ inputs.args }}
+      run: |
+        set -euo pipefail
+
+        case "${INPUT_COMMAND}" in
+          audit|plan|verify|orchestrate) ;;
+          *)
+            printf '::error::Invalid ci-craft command "%s" (expected audit|plan|verify|orchestrate)\n' "${INPUT_COMMAND}" >&2
+            exit 1
+            ;;
+        esac
+
+        case "${INPUT_FORMAT}" in
+          json) REPORT_EXT="json" ;;
+          compact) REPORT_EXT="json" ;;
+          md) REPORT_EXT="md" ;;
+          sarif) REPORT_EXT="sarif" ;;
+          *)
+            printf '::error::Invalid ci-craft format "%s" (expected json|compact|md|sarif)\n' "${INPUT_FORMAT}" >&2
+            exit 1
+            ;;
+        esac
+
+        case "${INPUT_FAIL_ON_ERROR}" in
+          true|TRUE|True) FAIL_FLAG="true" ;;
+          false|FALSE|False) FAIL_FLAG="false" ;;
+          *)
+            printf '::error::Invalid fail-on-error value "%s" (expected true|false)\n' "${INPUT_FAIL_ON_ERROR}" >&2
+            exit 1
+            ;;
+        esac
+
+        ACTION_SCRIPT="${GITHUB_ACTION_PATH}/skills/ci-craft/scripts/ci-craft.mjs"
+        TEMP_DIR="${RUNNER_TEMP:-/tmp}"
+        mkdir -p "${TEMP_DIR}"
+        REPORT_PATH="${TEMP_DIR}/ci-craft-report.${REPORT_EXT}"
+
+        CLI_ARGS=("${INPUT_COMMAND}")
+        if [[ "${INPUT_COMMAND}" == "verify" ]]; then
+          CLI_ARGS+=("--before" "${INPUT_BEFORE:-HEAD}" "--after" "${INPUT_ROOT:-.}")
+        else
+          CLI_ARGS+=("--root" "${INPUT_ROOT:-.}")
+        fi
+        CLI_ARGS+=("--format" "${INPUT_FORMAT}")
+
+        if [[ -n "${INPUT_REQUIRED_CHECKS:-}" && "${INPUT_COMMAND}" != "orchestrate" ]]; then
+          CLI_ARGS+=("--required-checks" "${INPUT_REQUIRED_CHECKS}")
+        fi
+
+        if [[ "${FAIL_FLAG}" == "true" ]]; then
+          if [[ "${INPUT_COMMAND}" == "audit" || "${INPUT_COMMAND}" == "plan" ]]; then
+            CLI_ARGS+=("--fail-on-error")
+          fi
+        fi
+
+        if [[ -n "${INPUT_ARGS:-}" ]]; then
+          set -f
+          NORMALIZED_ARGS="${INPUT_ARGS//$'\r'/ }"
+          NORMALIZED_ARGS="${NORMALIZED_ARGS//$'\n'/ }"
+          EXTRA_ARGS=()
+          IFS=$' \t' read -r -a EXTRA_ARGS <<< "${NORMALIZED_ARGS}"
+          set +f
+          if (( ${#EXTRA_ARGS[@]} > 0 )); then
+            CLI_ARGS+=("${EXTRA_ARGS[@]}")
+          fi
+        fi
+
+        set +e
+        node "${ACTION_SCRIPT}" "${CLI_ARGS[@]}" > "${REPORT_PATH}"
+        EXIT_CODE=$?
+        set -e
+
+        cat "${REPORT_PATH}"
+        if [[ "${INPUT_FORMAT}" == "md" && -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
+          cat "${REPORT_PATH}" >> "${GITHUB_STEP_SUMMARY}" || true
+        fi
+
+        COUNT_SOURCE="${REPORT_PATH}"
+        if [[ -n "${INPUT_SARIF_FILE:-}" ]]; then
+          SARIF_DIR="$(dirname "${INPUT_SARIF_FILE}")"
+          mkdir -p "${SARIF_DIR}"
+          if [[ "${INPUT_FORMAT}" == "sarif" ]]; then
+            cp "${REPORT_PATH}" "${INPUT_SARIF_FILE}"
+          else
+            set +e
+            node "${ACTION_SCRIPT}" audit --root "${INPUT_ROOT:-.}" --format sarif > "${INPUT_SARIF_FILE}"
+            SARIF_RC=$?
+            set -e
+            if [[ "${SARIF_RC}" -eq 1 ]]; then
+              printf '::error::Failed generating SARIF output at "%s"\n' "${INPUT_SARIF_FILE}" >&2
+              exit 1
+            fi
+          fi
+          COUNT_SOURCE="${INPUT_SARIF_FILE}"
+        fi
+
+        FINDINGS_COUNT="$(
+          node -e '
+            const fs = require("node:fs");
+            const text = fs.readFileSync(process.argv[1], "utf8").trim();
+            const rc = Number(process.argv[2]) || 0;
+            let n = 0;
+            if (text.startsWith("{")) {
+              try {
+                const d = JSON.parse(text);
+                if (Array.isArray(d?.runs?.[0]?.results)) n = d.runs[0].results.length;
+                else if (Array.isArray(d?.findings)) n = d.findings.length;
+                else if (Number.isInteger(d?.summary?.total_findings)) n = d.summary.total_findings;
+                else if (Array.isArray(d?.failed_guards)) n = d.failed_guards.length;
+                else if (Array.isArray(d?.interventions)) n = d.interventions.length;
+                else if (Array.isArray(d?.packets)) n = d.packets.length;
+              } catch {}
+            } else {
+              const m = text.match(/\bfindings\s*[:=]\s*(\d+)/i);
+              if (m) {
+                n = Number(m[1]);
+              } else {
+                const rows = text.match(/^(?:\|\s*(?:CRITICAL|HIGH|MEDIUM|LOW|FAIL)\b|-\s*\[(?:CRITICAL|HIGH|MEDIUM|LOW|FAIL)\])/gim);
+                n = rows ? rows.length : (rc === 2 ? 1 : 0);
+              }
+            }
+            process.stdout.write(String(Math.max(0, Math.trunc(n))));
+          ' "${COUNT_SOURCE}" "${EXIT_CODE}"
+        )"
+
+        if [[ "${EXIT_CODE}" -eq 0 ]]; then
+          VERDICT="PASS"
+        elif [[ "${EXIT_CODE}" -eq 2 ]]; then
+          VERDICT="FAIL"
+        else
+          VERDICT="ERROR"
+        fi
+
+        {
+          printf 'exit-code=%s\n' "${EXIT_CODE}"
+          printf 'findings-count=%s\n' "${FINDINGS_COUNT}"
+          printf 'verdict=%s\n' "${VERDICT}"
+          printf 'report-path=%s\n' "${REPORT_PATH}"
+        } >> "${GITHUB_OUTPUT}"
+
+        if [[ "${EXIT_CODE}" -eq 1 ]]; then
+          exit 1
+        fi
+        if [[ "${EXIT_CODE}" -ne 0 && "${FAIL_FLAG}" == "true" ]]; then
+          exit "${EXIT_CODE}"
+        fi

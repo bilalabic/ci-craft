@@ -2,7 +2,7 @@
 
 *Runner USD/min table: `platform-baseline.md` & `assets/baseline.json`.*
 
-## 1. Android Emulators (x86_64 KVM)
+## 1. Android Emulators (Linux x86_64 KVM)
 
 - Run AVD on **`ubuntu-24.04`/`26.04` x86_64 `/dev/kvm`** (`90.3%` cheaper than macOS). **`ubuntu-*-arm` has NO `/dev/kvm`**.
 - Headless: `-no-window -gpu swiftshader_indirect -no-audio -no-boot-anim`.
@@ -24,14 +24,14 @@ jobs: # pin via pinact
     - {uses: gradle/actions/setup-gradle@v6, with: {cache-provider: basic, cache-read-only: "${{ github.ref != 'refs/heads/main' }}"}}
 ```
 
-## 2. iOS / Apple Silicon
+## 2. iOS & Apple Silicon
 
-- Restrict macOS to Xcode/XCTest/signing; offload lint/JS/API to Linux. **`xcode-27` / `xcode-27-xlarge`** GA `2026-11-23` (`macos-13/14` retired; `macos-15` dep. `2027-11-29`).
+- Restrict macOS to Xcode/XCTest/signing; offload lint/JS/API to Linux. **`xcode-27` / `xcode-27-xlarge`** GA `2026-11-23` (`macos-13/14` retired; `macos-15` deprecated `2027-11-29`).
 - `COMPILATION_CACHE_ENABLE_CACHING=YES` + **`tuist/xcode-cache`**; pin `DEVELOPER_DIR`; `HOMEBREW_NO_AUTO_UPDATE=1`; `xcrun simctl boot`; stay `<10 GB`.
 - **`openai/tart`:** Apple SLA max **2 VMs/host**. **AWS EC2 `mac-m4.metal`:** **`24h` min allocation** -> **`>=33%` util** breakeven vs GHA `macos-26`.
 
-## 3. Windows Gotchas
+## 3. Windows Runner Gotchas
 
 - **Defender AV (`2-4x` drag):** exclude build dirs only per org policy, or run cross-platform tests on Linux.
 - `D:` uses **ReFS** (`2026-11-30`). `git config --system core.longpaths true`; enforce LF in `.gitattributes`.
-- Default shell `pwsh`; **larger 2c Win ARM (`$.008/m`) < std `windows-11-arm` (`$.010/m`)**.
+- Default shell `pwsh`; **larger 2c Win ARM (`$0.008/m`) costs less than std `windows-11-arm` (`$0.010/m`)**.

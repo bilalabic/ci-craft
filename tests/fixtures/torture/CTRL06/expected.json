@@ -1,0 +1,9 @@
+{
+  "id": "CTRL06",
+  "category": "CTRL",
+  "description": "Benign control: env:-safe local composite action invoked from pull_request",
+  "must_detect": false,
+  "expect": {
+    "max_findings": 0
+  }
+}

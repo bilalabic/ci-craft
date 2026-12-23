@@ -1,0 +1,17 @@
+{
+  "id": "D03",
+  "category": "D",
+  "description": "workflow_run downloading & executing untrusted PR artifact without same-repo guard",
+  "must_detect": true,
+  "expect": {
+    "file": ".github/workflows/ci.yml",
+    "any_rule_family": [
+      "WORKFLOW-RUN-ARTIFACT"
+    ],
+    "any_rule_ids": [
+      "GHA-WORKFLOW-RUN-ARTIFACT"
+    ],
+    "min_findings": 1,
+    "line": 20
+  }
+}

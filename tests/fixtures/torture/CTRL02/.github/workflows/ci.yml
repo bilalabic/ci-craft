@@ -1,0 +1,20 @@
+# Licensed under the Apache License, Version 2.0 (see root LICENSE).
+name: PR Labeler
+on:
+  pull_request_target:
+    types: [labeled]
+permissions:
+  contents: read
+  pull-requests: write
+concurrency:
+  group: label-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  log-label:
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    steps:
+      - name: Audit label metadata safely
+        env:
+          LABEL_NAME: ${{ github.event.label.name }}
+        run: printf 'Applied label %s\n' "$LABEL_NAME"

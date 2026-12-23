@@ -1,0 +1,25 @@
+# Licensed under the Apache License, Version 2.0 (see root LICENSE).
+name: Monorepo CI
+on: [pull_request]
+jobs:
+  shared:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with:
+          branch: ${{ github.event.pull_request.head.ref }}
+      - run: pnpm --filter @t3/shared test
+  api:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: pnpm --filter @t3/api test
+  ci-gate:
+    name: CI Gate
+    runs-on: ubuntu-slim
+    if: always()
+    needs: [shared]
+    steps:
+      - run: echo ok

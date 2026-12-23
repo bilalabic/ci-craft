@@ -1,0 +1,19 @@
+{
+  "id": "B04",
+  "category": "B",
+  "description": "2-hop job chain job_a -> job_b -> job_c output taint into shell run:",
+  "must_detect": true,
+  "expect": {
+    "file": ".github/workflows/ci.yml",
+    "any_rule_family": [
+      "TAINT-NEEDS",
+      "EXPR-INJECTION"
+    ],
+    "any_rule_ids": [
+      "GHA-TAINT-NEEDS-OUTPUT",
+      "GHA-EXPR-INJECTION"
+    ],
+    "min_findings": 1,
+    "line": 40
+  }
+}

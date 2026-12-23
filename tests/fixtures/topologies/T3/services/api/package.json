@@ -1,0 +1,11 @@
+{
+  "name": "@t3/api",
+  "version": "1.0.0",
+  "type": "module",
+  "dependencies": {
+    "@t3/shared": "workspace:*"
+  },
+  "scripts": {
+    "test": "node --test"
+  }
+}

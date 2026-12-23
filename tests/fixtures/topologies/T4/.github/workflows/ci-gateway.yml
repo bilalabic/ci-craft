@@ -1,0 +1,7 @@
+name: Gateway CI
+on: [pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-slim
+    steps:
+      - run: docker build -t gw .

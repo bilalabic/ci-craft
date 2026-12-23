@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="task-12-timings" tests="10" failures="0" skipped="0" time="475.00">
+  <testsuite name="e2e-storefront" tests="6" failures="0" skipped="0" time="300.00">
+    <testcase classname="e2e.checkout" name="completes guest and multi-currency checkout" file="apps/storefront/e2e/checkout.spec.ts" time="52.00"/>
+    <testcase classname="e2e.catalog" name="filters faceted product catalog and search" file="apps/storefront/e2e/catalog.spec.ts" time="51.00"/>
+    <testcase classname="e2e.cart" name="applies coupon codes and shipping tiers" file="apps/storefront/e2e/cart.spec.ts" time="50.00"/>
+    <testcase classname="e2e.account" name="manages saved addresses and order history" file="apps/storefront/e2e/account.spec.ts" time="50.00"/>
+    <testcase classname="e2e.returns" name="submits RMA exchange flow" file="apps/storefront/e2e/returns.spec.ts" time="49.00"/>
+    <testcase classname="e2e.admin" name="edits inventory stock levels" file="apps/storefront/e2e/admin.spec.ts" time="48.00"/>
+  </testsuite>
+  <testsuite name="integration-api" tests="4" failures="0" skipped="0" time="175.00">
+    <testcase classname="api.orders" name="persists idempotent order ledger transactions" file="services/api/tests/orders.int.test.mjs" time="46.00"/>
+    <testcase classname="api.payments" name="reconciles webhook capture and refund events" file="services/api/tests/payments.int.test.mjs" time="44.00"/>
+    <testcase classname="api.inventory" name="reserves concurrent stock holds under lock" file="services/api/tests/inventory.int.test.mjs" time="43.00"/>
+    <testcase classname="api.tax" name="computes cross-border VAT rules" file="services/api/tests/tax.int.test.mjs" time="42.00"/>
+  </testsuite>
+</testsuites>

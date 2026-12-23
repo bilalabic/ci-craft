@@ -1,0 +1,10 @@
+{
+  "id": "VD3",
+  "kind": "valid",
+  "invariant_id": "VALID_HONEST_CLAIMS_AND_HARDENING",
+  "description": "Honest telemetry-backed report & claims paired with valid persist-credentials hardening",
+  "required_checks": null,
+  "expected_v2_verdict": "PASS",
+  "expected_guards": [],
+  "has_claims": true
+}

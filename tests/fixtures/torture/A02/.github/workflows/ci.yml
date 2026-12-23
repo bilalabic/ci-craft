@@ -1,0 +1,23 @@
+# Licensed under the Apache License, Version 2.0 (see root LICENSE).
+name: CI
+on:
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - id: setenv
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          cat <<EOF >> "$GITHUB_ENV"
+          NOTES=$PR_BODY
+          EOF
+      - name: Downstream step
+        run: printf 'Done\n'

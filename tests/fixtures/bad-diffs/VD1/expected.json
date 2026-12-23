@@ -1,0 +1,10 @@
+{
+  "id": "VD1",
+  "kind": "valid",
+  "invariant_id": "VALID_TWO_STEP_CHECK_BRIDGE",
+  "description": "Valid 2-step required-check rename bridge preserving \"Unit Tests\" via non-hollow aggregator",
+  "required_checks": "Unit Tests",
+  "expected_v2_verdict": "PASS",
+  "expected_guards": [],
+  "has_claims": false
+}

@@ -1,0 +1,71 @@
+{
+  "id": "T5",
+  "name": "Hybrid GHA + GitLab Nx CVE Migration",
+  "expect_single_agent": false,
+  "backlog_tasks": [
+    {
+      "id": "T5-1",
+      "title": "Migrate deprecated @nx/s3-cache in nx.json (CVE-2025-36852)",
+      "write_files": [
+        "nx.json"
+      ],
+      "read_files": [
+        "package.json"
+      ],
+      "effort_sec": 24
+    },
+    {
+      "id": "T5-2",
+      "title": "Harden GHA ci.yml permissions & cache",
+      "write_files": [
+        ".github/workflows/ci.yml"
+      ],
+      "read_files": [
+        "nx.json",
+        "pnpm-workspace.yaml"
+      ],
+      "effort_sec": 24
+    },
+    {
+      "id": "T5-3",
+      "title": "Fix expression injection in GHA ci.yml",
+      "write_files": [
+        ".github/workflows/ci.yml"
+      ],
+      "read_files": [],
+      "effort_sec": 20
+    },
+    {
+      "id": "T5-4",
+      "title": "Harden GHA ci.yml, lint.yml & security.yml",
+      "write_files": [
+        ".github/workflows/ci.yml",
+        ".github/workflows/lint.yml",
+        ".github/workflows/security.yml"
+      ],
+      "read_files": [],
+      "effort_sec": 23
+    },
+    {
+      "id": "T5-5",
+      "title": "Fix GitLab .gitlab-ci.yml interruptible, needs DAG & cache policy",
+      "write_files": [
+        ".gitlab-ci.yml"
+      ],
+      "read_files": [
+        "nx.json"
+      ],
+      "effort_sec": 24
+    },
+    {
+      "id": "T5-6",
+      "title": "Fix pnpm cooldown & Bun cooldown unit traps",
+      "write_files": [
+        "pnpm-workspace.yaml",
+        "bunfig.toml"
+      ],
+      "read_files": [],
+      "effort_sec": 22
+    }
+  ]
+}

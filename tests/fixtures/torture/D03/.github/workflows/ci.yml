@@ -1,0 +1,22 @@
+# Licensed under the Apache License, Version 2.0 (see root LICENSE).
+name: Post-PR Followup
+on:
+  workflow_run:
+    workflows: ["PR Build"]
+    types: [completed]
+permissions:
+  contents: read
+  pull-requests: write
+concurrency:
+  group: wf-run-${{ github.run_id }}
+  cancel-in-progress: true
+jobs:
+  publish-report:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@cc203385981b70ca67e1cc392babf9cc229d5806 # v8.0.2
+        with:
+          name: pr-output
+          path: ./artifact
+      - run: ./artifact/run.sh

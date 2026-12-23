@@ -1,0 +1,19 @@
+{
+  "id": "A05",
+  "category": "A",
+  "description": "Step output taint propagated into anthropics/claude-code-action with.prompt",
+  "must_detect": true,
+  "expect": {
+    "file": ".github/workflows/ci.yml",
+    "any_rule_family": [
+      "TAINT-AI",
+      "AI-AGENT"
+    ],
+    "any_rule_ids": [
+      "GHA-TAINT-AI-PROMPT",
+      "GHA-AI-AGENT-UNSAFE"
+    ],
+    "min_findings": 1,
+    "line": 27
+  }
+}

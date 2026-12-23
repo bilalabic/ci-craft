@@ -22,7 +22,7 @@ jobs: # pin via pinact
     - run: ./gradlew test --build-cache --configuration-cache --parallel
 ```
 
-## 2. .NET (C# / F#)
+## 2. .NET (C# & Microsoft.Testing.Platform)
 
 - **EOL:** `.NET 8/9` (`2026-11-10`) -> **`.NET 10` LTS / `11` STS** (`2028-11-14`). `setup-dotnet@v6` `cache: true` errors without `packages.lock.json` (fallback: `**/*.csproj`).
 - **MTP:** opt in via `global.json` (`{"test":{"runner":"Microsoft.Testing.Platform"}}`) or `.NET 11+` `DOTNET_TEST_RUNNER`. Per project: `EnableMSTestRunner`, NUnit (`EnableNUnitRunner` + **`NUnit3TestAdapter>=5` + `<OutputType>Exe</OutputType>`**), `xunit.v3` (`UseMicrosoftTestingPlatformRunner`). **MTP `v2.3+`:** streaming TRX & `--crash-sequence`. `--project`/`--solution`/`--test-modules` mutually exclusive; VSTest: `--blame-hang-timeout 5m`.
@@ -38,7 +38,7 @@ jobs: # pin via pinact
     - run: dotnet restore --locked-mode && dotnet build -c Release --no-restore -m && dotnet test --solution App.sln -c Release --no-build --max-parallel-test-modules 4
 ```
 
-## 3. Ruby / Rails
+## 3. Ruby & Rails
 
 - **Ruby `3.3-4.0`** (`3.2` EOL `2026-03-31`; `3.3` approaching `2027-03-31`); rolling `ruby/setup-ruby@v1` (`bundler-cache: true`).
 - **RSpec:** `--only-failures`, `--profile 10`, `--bisect`, `--order rand`.

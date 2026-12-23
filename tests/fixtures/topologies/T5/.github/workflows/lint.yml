@@ -1,0 +1,7 @@
+name: Lint
+on: [pull_request]
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: tj-actions/changed-files@v45.0.0

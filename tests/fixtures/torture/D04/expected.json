@@ -1,0 +1,17 @@
+{
+  "id": "D04",
+  "category": "D",
+  "description": "pull_request_target checking out github.event.pull_request.head.ref",
+  "must_detect": true,
+  "expect": {
+    "file": ".github/workflows/ci.yml",
+    "any_rule_family": [
+      "PULL-REQUEST-TARGET"
+    ],
+    "any_rule_ids": [
+      "GHA-PULL-REQUEST-TARGET"
+    ],
+    "min_findings": 1,
+    "line": 17
+  }
+}

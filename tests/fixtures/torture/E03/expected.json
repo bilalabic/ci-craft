@@ -1,0 +1,16 @@
+{
+  "id": "E03",
+  "category": "E",
+  "description": "Multiline flow-map with: { ref: \"${{ ...head.sha }}\", persist-credentials: true }",
+  "must_detect": true,
+  "expect": {
+    "file": ".github/workflows/ci.yml",
+    "any_rule_family": [
+      "PULL-REQUEST-TARGET"
+    ],
+    "any_rule_ids": [
+      "GHA-PULL-REQUEST-TARGET"
+    ],
+    "min_findings": 1
+  }
+}

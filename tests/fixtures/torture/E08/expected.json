@@ -1,0 +1,16 @@
+{
+  "id": "E08",
+  "category": "E",
+  "description": "JSON-subset valid YAML workflow ({ \"on\": \"pull_request_target\", \"jobs\": ... })",
+  "must_detect": true,
+  "expect": {
+    "file": ".github/workflows/ci.yml",
+    "any_rule_family": [
+      "PULL-REQUEST-TARGET"
+    ],
+    "any_rule_ids": [
+      "GHA-PULL-REQUEST-TARGET"
+    ],
+    "min_findings": 1
+  }
+}
