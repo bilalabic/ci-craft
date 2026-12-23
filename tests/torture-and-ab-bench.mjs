@@ -119,12 +119,12 @@ function walkDirFiles(dir, out = []) {
   return out;
 }
 
-function walkDirSymlinks(dir, out = []) {
+function walkDirSymlinks(dir, { skipDirs = new Set(), out = [] } = {}) {
   if (!fs.existsSync(dir)) return out;
   for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
     const full = path.join(dir, ent.name);
     if (ent.isSymbolicLink()) out.push(full);
-    else if (ent.isDirectory()) walkDirSymlinks(full, out);
+    else if (ent.isDirectory() && !skipDirs.has(ent.name)) walkDirSymlinks(full, { skipDirs, out });
   }
   return out;
 }
@@ -1952,7 +1952,10 @@ function runAxis4(v1, v2, tmpRoot, { warmup, runs }) {
 // ============================================================================
 function evaluateKc1PurityAndCompat(v2) {
   const skillFiles = walkDirFiles(V2_SKILL_DIR);
-  const symlinks = walkDirSymlinks(ROOT);
+  const symlinks = [
+    ...walkDirSymlinks(V2_SKILL_DIR),
+    ...walkDirSymlinks(ROOT, { skipDirs: new Set(['.git', 'node_modules']) }),
+  ];
   const forbiddenInSkill = skillFiles.filter((f) => {
     const rel = toPosix(path.relative(V2_SKILL_DIR, f));
     const base = path.basename(f);
