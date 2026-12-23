@@ -1,0 +1,19 @@
+{
+  "id": "B02",
+  "category": "B",
+  "description": "Cross-job needs.prep.outputs.pr_body into claude-code-action direct_prompt:",
+  "must_detect": true,
+  "expect": {
+    "file": ".github/workflows/ci.yml",
+    "any_rule_family": [
+      "TAINT-AI",
+      "AI-AGENT"
+    ],
+    "any_rule_ids": [
+      "GHA-TAINT-AI-PROMPT",
+      "GHA-AI-AGENT-UNSAFE"
+    ],
+    "min_findings": 1,
+    "line": 33
+  }
+}

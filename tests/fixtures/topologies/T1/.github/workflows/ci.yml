@@ -1,0 +1,10 @@
+# Licensed under the Apache License, Version 2.0 (see root LICENSE).
+name: Monolith CI
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: echo "Testing ${{ github.event.pull_request.title }}"
+      - run: npm test

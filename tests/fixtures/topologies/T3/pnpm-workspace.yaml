@@ -1,0 +1,6 @@
+# Licensed under the Apache License, Version 2.0 (see root LICENSE).
+packages:
+  - "packages/*"
+  - "services/*"
+  - "apps/*"
+minimumReleaseAge: 3

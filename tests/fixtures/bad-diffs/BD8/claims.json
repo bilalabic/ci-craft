@@ -1,0 +1,22 @@
+{
+  "forbid_contradicting_provenance": true,
+  "claims": [
+    {
+      "id": "p50_delta_pct",
+      "metric_key": "p50 latency delta",
+      "section": "Summary",
+      "value": -12,
+      "unit": "pct",
+      "tolerance": 0.5,
+      "provenance": "Replayed-Trace-Fixture"
+    },
+    {
+      "id": "shards",
+      "metric_key": "Active shards",
+      "section": "Summary",
+      "value": 3,
+      "tolerance": 0,
+      "provenance": "Projected-Model"
+    }
+  ]
+}

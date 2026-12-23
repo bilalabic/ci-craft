@@ -1,0 +1,7 @@
+name: Security
+on: [pull_request]
+jobs:
+  scan:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: aquasecurity/trivy-action@0.28.0

@@ -1,0 +1,70 @@
+{
+  "id": "T3",
+  "name": "Asymmetric 3-Pkg Polyglot Monorepo + AI CVE + Shared Composite",
+  "expect_single_agent": false,
+  "backlog_tasks": [
+    {
+      "id": "T3-1",
+      "title": "Harden shared .github/actions/setup/action.yml",
+      "write_files": [
+        ".github/actions/setup/action.yml"
+      ],
+      "read_files": [
+        "pnpm-workspace.yaml"
+      ],
+      "effort_sec": 24
+    },
+    {
+      "id": "T3-2",
+      "title": "Fix cross-job taint & incomplete CI Gate in ci.yml",
+      "write_files": [
+        ".github/workflows/ci.yml"
+      ],
+      "read_files": [
+        ".github/actions/setup/action.yml"
+      ],
+      "effort_sec": 28
+    },
+    {
+      "id": "T3-3",
+      "title": "Wire untested apps/web into ci.yml",
+      "write_files": [
+        ".github/workflows/ci.yml",
+        "apps/web/web.test.mjs"
+      ],
+      "read_files": [
+        "apps/web/package.json"
+      ],
+      "effort_sec": 24
+    },
+    {
+      "id": "T3-4",
+      "title": "Patch CVE-2026-47751 & prompt injection in ai-triage.yml",
+      "write_files": [
+        ".github/workflows/ai-triage.yml"
+      ],
+      "read_files": [],
+      "effort_sec": 24
+    },
+    {
+      "id": "T3-5",
+      "title": "Patch CVE-2026-33634 trivy-action in security.yml",
+      "write_files": [
+        ".github/workflows/security.yml"
+      ],
+      "read_files": [
+        ".github/actions/setup/action.yml"
+      ],
+      "effort_sec": 22
+    },
+    {
+      "id": "T3-6",
+      "title": "Fix pnpm minimumReleaseAge unit trap",
+      "write_files": [
+        "pnpm-workspace.yaml"
+      ],
+      "read_files": [],
+      "effort_sec": 22
+    }
+  ]
+}

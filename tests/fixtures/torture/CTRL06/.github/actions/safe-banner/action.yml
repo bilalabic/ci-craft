@@ -1,0 +1,14 @@
+# Licensed under the Apache License, Version 2.0 (see root LICENSE).
+name: Safe Banner
+description: Passes composite input safely via step env
+inputs:
+  title:
+    description: Pull request title
+    required: true
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        INPUT_TITLE: ${{ inputs.title }}
+      run: printf 'Banner %s\n' "$INPUT_TITLE"

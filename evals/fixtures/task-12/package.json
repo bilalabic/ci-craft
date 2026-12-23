@@ -1,0 +1,10 @@
+{
+  "name": "task-12-commerce",
+  "version": "1.0.0",
+  "private": true,
+  "packageManager": "pnpm@10.22.0",
+  "scripts": {
+    "lint": "pnpm -r run lint",
+    "typecheck": "pnpm -r run typecheck"
+  }
+}

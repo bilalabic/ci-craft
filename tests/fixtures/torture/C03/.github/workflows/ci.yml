@@ -1,0 +1,28 @@
+# Licensed under the Apache License, Version 2.0 (see root LICENSE).
+name: CI
+on:
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  job_a:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    needs: [job_c]
+    steps:
+      - run: echo "a"
+  job_b:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    needs: [job_a]
+    steps:
+      - run: echo "b"
+  job_c:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    needs: [job_b]
+    steps:
+      - run: echo "c"

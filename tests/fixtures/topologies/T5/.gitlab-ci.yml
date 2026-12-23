@@ -1,0 +1,27 @@
+# Licensed under the Apache License, Version 2.0 (see root LICENSE).
+stages:
+  - build
+  - test
+
+build_job:
+  stage: build
+  cache:
+    key: static-cache-key
+    paths:
+      - node_modules/
+    policy: pull-push
+  script:
+    - npm ci
+
+test_job:
+  stage: test
+  cache:
+    key: static-cache-key
+    paths:
+      - node_modules/
+    policy: pull-push
+  artifacts:
+    paths:
+      - coverage/
+  script:
+    - npm test

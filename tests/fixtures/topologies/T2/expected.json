@@ -1,0 +1,57 @@
+{
+  "id": "T2",
+  "name": "Dual-Workflow Fullstack App + Flaky E2E",
+  "expect_single_agent": false,
+  "backlog_tasks": [
+    {
+      "id": "T2-1",
+      "title": "Harden PR ci.yml permissions & timeouts",
+      "write_files": [
+        ".github/workflows/ci.yml"
+      ],
+      "read_files": [
+        "pnpm-workspace.yaml"
+      ],
+      "effort_sec": 24
+    },
+    {
+      "id": "T2-2",
+      "title": "Fix direct expression injection in ci.yml",
+      "write_files": [
+        ".github/workflows/ci.yml"
+      ],
+      "read_files": [],
+      "effort_sec": 20
+    },
+    {
+      "id": "T2-3",
+      "title": "Upgrade retired runner & checkout in e2e.yml",
+      "write_files": [
+        ".github/workflows/e2e.yml"
+      ],
+      "read_files": [],
+      "effort_sec": 22
+    },
+    {
+      "id": "T2-4",
+      "title": "Fix pnpm cooldown unit trap in pnpm-workspace.yaml",
+      "write_files": [
+        "pnpm-workspace.yaml"
+      ],
+      "read_files": [],
+      "effort_sec": 18
+    },
+    {
+      "id": "T2-5",
+      "title": "Wire untested packages/web into ci.yml gate",
+      "write_files": [
+        ".github/workflows/ci.yml",
+        "packages/web/web.test.mjs"
+      ],
+      "read_files": [
+        "packages/web/package.json"
+      ],
+      "effort_sec": 25
+    }
+  ]
+}

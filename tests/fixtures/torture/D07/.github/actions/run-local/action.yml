@@ -1,0 +1,16 @@
+# Licensed under the Apache License, Version 2.0 (see root LICENSE).
+name: Run Local PR Ref
+description: Checks out caller-supplied ref and runs tests
+inputs:
+  sha:
+    description: Commit SHA to test
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        ref: ${{ inputs.sha }}
+        persist-credentials: false
+    - shell: bash
+      run: npm test

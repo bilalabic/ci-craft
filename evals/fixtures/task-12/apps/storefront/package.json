@@ -1,0 +1,14 @@
+{
+  "name": "@acme/storefront",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@acme/core": "workspace:*"
+  },
+  "scripts": {
+    "lint": "node -e \"process.exit(0)\"",
+    "typecheck": "node -e \"process.exit(0)\"",
+    "test:e2e": "playwright test"
+  }
+}

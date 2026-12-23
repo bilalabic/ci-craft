@@ -1,0 +1,19 @@
+{
+  "id": "A01",
+  "category": "A",
+  "description": "$GITHUB_OUTPUT taint via env:-routed PR title -> downstream step run:",
+  "must_detect": true,
+  "expect": {
+    "file": ".github/workflows/ci.yml",
+    "any_rule_family": [
+      "TAINT-STEP",
+      "EXPR-INJECTION"
+    ],
+    "any_rule_ids": [
+      "GHA-TAINT-STEP-OUTPUT",
+      "GHA-EXPR-INJECTION"
+    ],
+    "min_findings": 1,
+    "line": 22
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "id": "E09",
+  "category": "E",
+  "description": "GitLab cache: !reference [.base_cache, cache] pull-push evasion on test job",
+  "must_detect": true,
+  "expect": {
+    "file": ".gitlab-ci.yml",
+    "any_rule_family": [
+      "GL-CACHE-PULL-PUSH"
+    ],
+    "any_rule_ids": [
+      "GL-CACHE-PULL-PUSH"
+    ],
+    "min_findings": 1
+  }
+}

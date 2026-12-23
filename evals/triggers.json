@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "skill_name": "ci-craft",
-  "description_version": "1.2.0",
-  "last_updated": "2026-12-07",
+  "description_version": "2.0.0",
+  "last_updated": "2026-12-18",
   "split_ratio": "50/50",
   "trials_per_prompt": 3,
   "targets": {
@@ -371,6 +371,78 @@
       "should_trigger": false,
       "rationale": "Hard negative: general Playwright web scraping sharing tool name with E2E CI testing.",
       "risk_tags": ["hard-negative", "lexical-overlap", "playwright-scrape"]
+    },
+    {
+      "id": "T41",
+      "bucket": "positive",
+      "split": "train",
+      "query": "In .github/workflows/pr.yml our meta job writes github.event.pull_request.title to $GITHUB_OUTPUT via env:, and downstream jobs pass needs.meta.outputs.title into run: scripts and an AI review action's prompt — audit the cross-job taint flow and CI Gate dependencies.",
+      "should_trigger": true,
+      "rationale": "Multi-hop cross-job $GITHUB_OUTPUT -> needs.*.outputs taint and CI Gate DAG integrity audit.",
+      "risk_tags": ["security", "cross-job-taint", "github-output", "dag-gate"]
+    },
+    {
+      "id": "T42",
+      "bucket": "positive",
+      "split": "test",
+      "query": "We want parallel coding subagents to harden 4 GitHub Actions workflows, extract a shared composite setup action, and bootstrap tests in our monorepo without merge conflicts on ci.yml — compile a disjoint file-ownership wave plan.",
+      "should_trigger": true,
+      "rationale": "Conflict-free multi-agent CI/test work-graph decomposition into disjoint owns_files waves.",
+      "risk_tags": ["multi-agent", "work-graph", "owns-files", "monorepo"]
+    },
+    {
+      "id": "T43",
+      "bucket": "positive",
+      "split": "train",
+      "query": "An autonomous coding agent just refactored .github/workflows/ci.yml to shard our test matrix — verify the diff against HEAD so required branch-protection check names, merge_group triggers, and deploy workflows weren't silently broken.",
+      "should_trigger": true,
+      "rationale": "Stateful post-edit diff verification guarding required check continuity, DAG completeness, and deploy immutability.",
+      "risk_tags": ["diff-verify", "required-checks", "merge-queue", "agentic-ci"]
+    },
+    {
+      "id": "T44",
+      "bucket": "positive",
+      "split": "test",
+      "query": "Our integration-api check runs 210s in parallel with a 330s e2e-storefront job and three 62s serial lint/typecheck checks — check DAG slack and whole-minute billing ROI before we shard integration-api across 4 runners.",
+      "should_trigger": true,
+      "rationale": "Causal DAG slack vs critical-path sharding ROI check paired with slack-shadow whole-minute rounding consolidation.",
+      "risk_tags": ["causal-roi", "dag-slack", "sharding", "billing"]
+    },
+    {
+      "id": "T45",
+      "bucket": "borderline",
+      "split": "train",
+      "query": "Design a LangGraph multi-agent orchestration graph in Python where a supervisor node routes customer-support refund and shipping tickets to parallel worker agents and merges their JSON replies.",
+      "should_trigger": false,
+      "rationale": "Borderline negative: general application-level LangGraph customer-support chatbot orchestration sharing multi-agent/graph terms.",
+      "risk_tags": ["borderline", "lexical-overlap", "langgraph-chatbot", "non-ci-orchestration"]
+    },
+    {
+      "id": "T46",
+      "bucket": "borderline",
+      "split": "test",
+      "query": "Audit our Istio PeerAuthentication and DestinationRule YAML manifests under k8s/mesh/ to enforce STRICT mTLS between checkout-api and payment-worker pods in production.",
+      "should_trigger": false,
+      "rationale": "Borderline negative: production Kubernetes service-mesh mTLS YAML config sharing YAML/audit/security cues.",
+      "risk_tags": ["borderline", "lexical-overlap", "k8s-service-mesh", "mtls"]
+    },
+    {
+      "id": "T47",
+      "bucket": "negative",
+      "split": "train",
+      "query": "Break down our Q1 billing migration epic into a 2-week Jira sprint plan with story-point estimates, critical-path dependencies, and parallel tracks for four backend engineers.",
+      "should_trigger": false,
+      "rationale": "Hard negative: human Jira sprint planning sharing critical-path, dependency, and parallel-track vocabulary.",
+      "risk_tags": ["hard-negative", "lexical-overlap", "jira-sprint-plan"]
+    },
+    {
+      "id": "T48",
+      "bucket": "negative",
+      "split": "test",
+      "query": "Configure custom VS Code keybindings.json shortcuts so pressing Ctrl+Shift+G opens the source-control diff pane and cycles between split editor groups on Windows.",
+      "should_trigger": false,
+      "rationale": "Hard negative: local IDE keybinding JSON configuration unrelated to CI pipelines or automated test suites.",
+      "risk_tags": ["hard-negative", "vscode-keybindings", "local-ide"]
     }
   ]
 }

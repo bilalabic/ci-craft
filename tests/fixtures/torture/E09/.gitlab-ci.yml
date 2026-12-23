@@ -1,0 +1,39 @@
+# Licensed under the Apache License, Version 2.0 (see root LICENSE).
+stages:
+  - install
+  - test
+
+default:
+  interruptible: true
+
+.base_cache:
+  cache:
+    key:
+      files:
+        - package-lock.json
+    paths:
+      - .npm/
+    policy: pull-push
+
+install_deps:
+  stage: install
+  cache: !reference [.base_cache, cache]
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      changes:
+        - "**/*"
+  script:
+    - npm ci --cache .npm
+
+unit_test:
+  stage: test
+  needs: [install_deps]
+  cache: !reference [.base_cache, cache]
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      changes:
+        - "**/*"
+  script:
+    - npm test

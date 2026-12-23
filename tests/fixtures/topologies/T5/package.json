@@ -1,0 +1,8 @@
+{
+  "name": "t5-hybrid-nx",
+  "private": true,
+  "version": "1.0.0",
+  "devDependencies": {
+    "@nx/s3-cache": "19.0.0"
+  }
+}

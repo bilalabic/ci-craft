@@ -1,0 +1,20 @@
+# Licensed under the Apache License, Version 2.0 (see root LICENSE).
+name: CI
+on:
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - id: s1
+        env:
+          RAW_JSON: ${{ toJSON(github.event.pull_request) }}
+        run: printf 'payload=%s\n' "$RAW_JSON" >> "$GITHUB_OUTPUT"
+      - name: Parse JSON output unsafely
+        run: echo "PR title is ${{ fromJSON(steps.s1.outputs.payload).title }}"

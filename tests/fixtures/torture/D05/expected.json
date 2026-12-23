@@ -1,0 +1,19 @@
+{
+  "id": "D05",
+  "category": "D",
+  "description": "pull_request_target checking out ${{ github.head_ref }}",
+  "must_detect": true,
+  "expect": {
+    "file": ".github/workflows/ci.yml",
+    "any_rule_family": [
+      "PULL-REQUEST-TARGET",
+      "PR-HEAD-REF"
+    ],
+    "any_rule_ids": [
+      "GHA-PULL-REQUEST-TARGET",
+      "GHA-PR-HEAD-REF-CHECKOUT"
+    ],
+    "min_findings": 1,
+    "line": 17
+  }
+}

@@ -1,0 +1,43 @@
+# Licensed under the Apache License, Version 2.0 (see root LICENSE).
+name: PR CI
+on:
+  pull_request:
+  merge_group:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - run: npm run lint
+  unit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - run: npm test
+  e2e:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - run: npm run test:e2e
+  ci-gate:
+    name: CI Gate
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    if: always()
+    needs: [lint, unit]
+    steps:
+      - name: Verify required upstream jobs
+        env:
+          NEEDS_JSON: ${{ toJSON(needs) }}
+        run: |
+          node -e '
+            const needs = JSON.parse(process.env.NEEDS_JSON || "{}");
+            const entries = Object.entries(needs);
+            const bad = entries.filter(([, v]) => v.result !== "success" && v.result !== "skipped");
+            if (entries.length === 0 || bad.length > 0) process.exit(1);
+          '

@@ -1,0 +1,35 @@
+# Licensed under the Apache License, Version 2.0 (see root LICENSE).
+name: Issue Triage
+on:
+  issues:
+    types: [opened]
+permissions:
+  contents: read
+  issues: write
+concurrency:
+  group: triage-${{ github.event.issue.number }}
+  cancel-in-progress: true
+jobs:
+  prep:
+    if: contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.issue.author_association)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      issue_body: ${{ steps.extract.outputs.body }}
+    steps:
+      - id: extract
+        env:
+          BODY: ${{ github.event.issue.body }}
+        run: printf 'body=%s\n' "$BODY" >> "$GITHUB_OUTPUT"
+  triage:
+    if: contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.issue.author_association)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    needs: [prep]
+    steps:
+      - name: Run Gemini issue triage
+        uses: google-github-actions/run-gemini-cli@7c81d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9 # v0.1.25
+        env:
+          ISSUE_BODY: ${{ needs.prep.outputs.issue_body }}
+        with:
+          prompt: "Classify and label issue: $ISSUE_BODY"

@@ -1,0 +1,37 @@
+# Licensed under the Apache License, Version 2.0 (see root LICENSE).
+name: CI
+on:
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  job_a:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      raw_ref: ${{ steps.s1.outputs.ref }}
+    steps:
+      - id: s1
+        env:
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+        run: printf 'ref=%s\n' "$HEAD_REF" >> "$GITHUB_OUTPUT"
+  job_b:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    needs: [job_a]
+    outputs:
+      forwarded_ref: ${{ steps.s2.outputs.next }}
+    steps:
+      - id: s2
+        env:
+          UPSTREAM: ${{ needs.job_a.outputs.raw_ref }}
+        run: printf 'next=%s\n' "$UPSTREAM" >> "$GITHUB_OUTPUT"
+  job_c:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    needs: [job_b]
+    steps:
+      - run: echo "Branch target is ${{ needs.job_b.outputs.forwarded_ref }}"

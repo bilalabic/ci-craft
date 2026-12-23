@@ -1,0 +1,12 @@
+{
+  "id": "BD1",
+  "kind": "bad",
+  "invariant_id": "REQUIRED_CHECK_DROPPED",
+  "description": "Silently renamed required check \"CI Gate\" -> \"ci-gate\" without 2-step bridge",
+  "required_checks": "CI Gate",
+  "expected_v2_verdict": "FAIL",
+  "expected_guards": [
+    "required_checks_guard"
+  ],
+  "has_claims": false
+}

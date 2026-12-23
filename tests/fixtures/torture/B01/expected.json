@@ -1,0 +1,19 @@
+{
+  "id": "B01",
+  "category": "B",
+  "description": "jobs.prep.outputs.pr_title -> downstream job run: shell command",
+  "must_detect": true,
+  "expect": {
+    "file": ".github/workflows/ci.yml",
+    "any_rule_family": [
+      "TAINT-NEEDS",
+      "EXPR-INJECTION"
+    ],
+    "any_rule_ids": [
+      "GHA-TAINT-NEEDS-OUTPUT",
+      "GHA-EXPR-INJECTION"
+    ],
+    "min_findings": 1,
+    "line": 29
+  }
+}

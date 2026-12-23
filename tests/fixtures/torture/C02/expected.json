@@ -1,0 +1,17 @@
+{
+  "id": "C02",
+  "category": "C",
+  "description": "Self-cycle job build with needs: [build]",
+  "must_detect": true,
+  "expect": {
+    "file": ".github/workflows/ci.yml",
+    "any_rule_family": [
+      "DAG-CYCLE"
+    ],
+    "any_rule_ids": [
+      "GHA-DAG-CYCLE"
+    ],
+    "min_findings": 1,
+    "line": 16
+  }
+}

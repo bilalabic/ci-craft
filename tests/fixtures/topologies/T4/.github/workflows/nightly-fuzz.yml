@@ -1,0 +1,10 @@
+name: Nightly Fuzz
+on:
+  schedule:
+    - cron: "0 3 * * *"
+jobs:
+  fuzz:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: astral-sh/setup-uv@v8
+      - run: npm test

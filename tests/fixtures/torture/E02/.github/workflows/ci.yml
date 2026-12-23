@@ -1,0 +1,23 @@
+# Licensed under the Apache License, Version 2.0 (see root LICENSE).
+name: Anchor Step Injection
+on:
+  issues:
+    types: [opened]
+permissions:
+  contents: read
+concurrency:
+  group: iss-${{ github.event.issue.number }}
+  cancel-in-progress: true
+jobs:
+  first:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - &unsafe_step
+        name: Log issue title
+        run: echo "${{ github.event.issue.title }}"
+  second:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - *unsafe_step

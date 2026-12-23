@@ -1,0 +1,21 @@
+{
+  "id": "D01",
+  "category": "D",
+  "description": "Composite .github/actions/my-act/action.yml interpolating inputs.title in run:",
+  "must_detect": true,
+  "expect": {
+    "any_file": [
+      ".github/actions/my-act/action.yml",
+      ".github/workflows/ci.yml"
+    ],
+    "any_rule_family": [
+      "EXPR-INJECTION",
+      "TAINT-CALL"
+    ],
+    "any_rule_ids": [
+      "GHA-EXPR-INJECTION",
+      "GHA-TAINT-CALL-INPUT"
+    ],
+    "min_findings": 1
+  }
+}

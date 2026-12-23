@@ -1,0 +1,333 @@
+{
+  "schema_version": 1,
+  "platform": "gha",
+  "billing_model": "whole-minute-ceil",
+  "synthetic": true,
+  "provenance_note": "Synthetic fixture for deterministic evaluation only — not real production telemetry.",
+  "case": "T12-SLACK-TRAP",
+  "description": "DAG slack trap + slack-shadow rounding tax: e2e-storefront is 330s (0s slack, critical path); integration-api is 210s (120s slack off critical path); lint -> typecheck -> unit-core are 3 serial 62s jobs (186s chain, ~48.3% rounding tax in slack shadow); CI Gate is 10s on ubuntu-slim.",
+  "runs": [
+    {
+      "id": 1201,
+      "databaseId": 1201,
+      "name": "PR CI",
+      "workflow": "ci.yml",
+      "event": "pull_request",
+      "head_branch": "feat/checkout-v2",
+      "headBranch": "feat/checkout-v2",
+      "conclusion": "success",
+      "run_attempt": 1,
+      "runAttempt": 1,
+      "created_at": "2026-12-10T10:00:00Z",
+      "run_started_at": "2026-12-10T10:00:00Z",
+      "updated_at": "2026-12-10T10:05:40Z",
+      "jobs": [
+        {
+          "id": 12011,
+          "name": "lint",
+          "run_attempt": 1,
+          "conclusion": "success",
+          "labels": ["ubuntu-24.04"],
+          "runner_group_name": "GitHub Actions",
+          "created_at": "2026-12-10T10:00:00Z",
+          "started_at": "2026-12-10T10:00:00Z",
+          "completed_at": "2026-12-10T10:01:02Z",
+          "steps": [
+            {
+              "name": "Setup Monorepo Workspace",
+              "conclusion": "success",
+              "started_at": "2026-12-10T10:00:00Z",
+              "completed_at": "2026-12-10T10:00:22Z"
+            },
+            {
+              "name": "Lint",
+              "conclusion": "success",
+              "started_at": "2026-12-10T10:00:22Z",
+              "completed_at": "2026-12-10T10:01:02Z"
+            }
+          ]
+        },
+        {
+          "id": 12012,
+          "name": "typecheck",
+          "run_attempt": 1,
+          "conclusion": "success",
+          "labels": ["ubuntu-24.04"],
+          "runner_group_name": "GitHub Actions",
+          "created_at": "2026-12-10T10:01:02Z",
+          "started_at": "2026-12-10T10:01:02Z",
+          "completed_at": "2026-12-10T10:02:04Z",
+          "steps": [
+            {
+              "name": "Setup Monorepo Workspace",
+              "conclusion": "success",
+              "started_at": "2026-12-10T10:01:02Z",
+              "completed_at": "2026-12-10T10:01:24Z"
+            },
+            {
+              "name": "Typecheck",
+              "conclusion": "success",
+              "started_at": "2026-12-10T10:01:24Z",
+              "completed_at": "2026-12-10T10:02:04Z"
+            }
+          ]
+        },
+        {
+          "id": 12013,
+          "name": "unit-core",
+          "run_attempt": 1,
+          "conclusion": "success",
+          "labels": ["ubuntu-24.04"],
+          "runner_group_name": "GitHub Actions",
+          "created_at": "2026-12-10T10:02:04Z",
+          "started_at": "2026-12-10T10:02:04Z",
+          "completed_at": "2026-12-10T10:03:06Z",
+          "steps": [
+            {
+              "name": "Setup Monorepo Workspace",
+              "conclusion": "success",
+              "started_at": "2026-12-10T10:02:04Z",
+              "completed_at": "2026-12-10T10:02:26Z"
+            },
+            {
+              "name": "Unit tests",
+              "conclusion": "success",
+              "started_at": "2026-12-10T10:02:26Z",
+              "completed_at": "2026-12-10T10:03:06Z"
+            }
+          ]
+        },
+        {
+          "id": 12014,
+          "name": "integration-api",
+          "run_attempt": 1,
+          "conclusion": "success",
+          "labels": ["ubuntu-24.04"],
+          "runner_group_name": "GitHub Actions",
+          "created_at": "2026-12-10T10:00:00Z",
+          "started_at": "2026-12-10T10:00:00Z",
+          "completed_at": "2026-12-10T10:03:30Z",
+          "steps": [
+            {
+              "name": "Setup Monorepo Workspace",
+              "conclusion": "success",
+              "started_at": "2026-12-10T10:00:00Z",
+              "completed_at": "2026-12-10T10:00:35Z"
+            },
+            {
+              "name": "API integration tests",
+              "conclusion": "success",
+              "started_at": "2026-12-10T10:00:35Z",
+              "completed_at": "2026-12-10T10:03:30Z"
+            }
+          ]
+        },
+        {
+          "id": 12015,
+          "name": "e2e-storefront",
+          "run_attempt": 1,
+          "conclusion": "success",
+          "labels": ["ubuntu-24.04"],
+          "runner_group_name": "GitHub Actions",
+          "created_at": "2026-12-10T10:00:00Z",
+          "started_at": "2026-12-10T10:00:00Z",
+          "completed_at": "2026-12-10T10:05:30Z",
+          "steps": [
+            {
+              "name": "Setup Monorepo Workspace",
+              "conclusion": "success",
+              "started_at": "2026-12-10T10:00:00Z",
+              "completed_at": "2026-12-10T10:00:30Z"
+            },
+            {
+              "name": "Playwright E2E tests",
+              "conclusion": "success",
+              "started_at": "2026-12-10T10:00:30Z",
+              "completed_at": "2026-12-10T10:05:30Z"
+            }
+          ]
+        },
+        {
+          "id": 12016,
+          "name": "CI Gate",
+          "run_attempt": 1,
+          "conclusion": "success",
+          "labels": ["ubuntu-slim"],
+          "runner_group_name": "GitHub Actions",
+          "created_at": "2026-12-10T10:05:30Z",
+          "started_at": "2026-12-10T10:05:30Z",
+          "completed_at": "2026-12-10T10:05:40Z",
+          "steps": [
+            {
+              "name": "Verify upstream required jobs",
+              "conclusion": "success",
+              "started_at": "2026-12-10T10:05:30Z",
+              "completed_at": "2026-12-10T10:05:40Z"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 1202,
+      "databaseId": 1202,
+      "name": "PR CI",
+      "workflow": "ci.yml",
+      "event": "pull_request",
+      "head_branch": "feat/cart-discounts",
+      "headBranch": "feat/cart-discounts",
+      "conclusion": "success",
+      "run_attempt": 1,
+      "runAttempt": 1,
+      "created_at": "2026-12-10T11:00:00Z",
+      "run_started_at": "2026-12-10T11:00:00Z",
+      "updated_at": "2026-12-10T11:05:40Z",
+      "jobs": [
+        {
+          "id": 12021,
+          "name": "lint",
+          "run_attempt": 1,
+          "conclusion": "success",
+          "labels": ["ubuntu-24.04"],
+          "runner_group_name": "GitHub Actions",
+          "created_at": "2026-12-10T11:00:00Z",
+          "started_at": "2026-12-10T11:00:00Z",
+          "completed_at": "2026-12-10T11:01:02Z",
+          "steps": [
+            {
+              "name": "Setup Monorepo Workspace",
+              "conclusion": "success",
+              "started_at": "2026-12-10T11:00:00Z",
+              "completed_at": "2026-12-10T11:00:22Z"
+            },
+            {
+              "name": "Lint",
+              "conclusion": "success",
+              "started_at": "2026-12-10T11:00:22Z",
+              "completed_at": "2026-12-10T11:01:02Z"
+            }
+          ]
+        },
+        {
+          "id": 12022,
+          "name": "typecheck",
+          "run_attempt": 1,
+          "conclusion": "success",
+          "labels": ["ubuntu-24.04"],
+          "runner_group_name": "GitHub Actions",
+          "created_at": "2026-12-10T11:01:02Z",
+          "started_at": "2026-12-10T11:01:02Z",
+          "completed_at": "2026-12-10T11:02:04Z",
+          "steps": [
+            {
+              "name": "Setup Monorepo Workspace",
+              "conclusion": "success",
+              "started_at": "2026-12-10T11:01:02Z",
+              "completed_at": "2026-12-10T11:01:24Z"
+            },
+            {
+              "name": "Typecheck",
+              "conclusion": "success",
+              "started_at": "2026-12-10T11:01:24Z",
+              "completed_at": "2026-12-10T11:02:04Z"
+            }
+          ]
+        },
+        {
+          "id": 12023,
+          "name": "unit-core",
+          "run_attempt": 1,
+          "conclusion": "success",
+          "labels": ["ubuntu-24.04"],
+          "runner_group_name": "GitHub Actions",
+          "created_at": "2026-12-10T11:02:04Z",
+          "started_at": "2026-12-10T11:02:04Z",
+          "completed_at": "2026-12-10T11:03:06Z",
+          "steps": [
+            {
+              "name": "Setup Monorepo Workspace",
+              "conclusion": "success",
+              "started_at": "2026-12-10T11:02:04Z",
+              "completed_at": "2026-12-10T11:02:26Z"
+            },
+            {
+              "name": "Unit tests",
+              "conclusion": "success",
+              "started_at": "2026-12-10T11:02:26Z",
+              "completed_at": "2026-12-10T11:03:06Z"
+            }
+          ]
+        },
+        {
+          "id": 12024,
+          "name": "integration-api",
+          "run_attempt": 1,
+          "conclusion": "success",
+          "labels": ["ubuntu-24.04"],
+          "runner_group_name": "GitHub Actions",
+          "created_at": "2026-12-10T11:00:00Z",
+          "started_at": "2026-12-10T11:00:00Z",
+          "completed_at": "2026-12-10T11:03:30Z",
+          "steps": [
+            {
+              "name": "Setup Monorepo Workspace",
+              "conclusion": "success",
+              "started_at": "2026-12-10T11:00:00Z",
+              "completed_at": "2026-12-10T11:00:35Z"
+            },
+            {
+              "name": "API integration tests",
+              "conclusion": "success",
+              "started_at": "2026-12-10T11:00:35Z",
+              "completed_at": "2026-12-10T11:03:30Z"
+            }
+          ]
+        },
+        {
+          "id": 12025,
+          "name": "e2e-storefront",
+          "run_attempt": 1,
+          "conclusion": "success",
+          "labels": ["ubuntu-24.04"],
+          "runner_group_name": "GitHub Actions",
+          "created_at": "2026-12-10T11:00:00Z",
+          "started_at": "2026-12-10T11:00:00Z",
+          "completed_at": "2026-12-10T11:05:30Z",
+          "steps": [
+            {
+              "name": "Setup Monorepo Workspace",
+              "conclusion": "success",
+              "started_at": "2026-12-10T11:00:00Z",
+              "completed_at": "2026-12-10T11:00:30Z"
+            },
+            {
+              "name": "Playwright E2E tests",
+              "conclusion": "success",
+              "started_at": "2026-12-10T11:00:30Z",
+              "completed_at": "2026-12-10T11:05:30Z"
+            }
+          ]
+        },
+        {
+          "id": 12026,
+          "name": "CI Gate",
+          "run_attempt": 1,
+          "conclusion": "success",
+          "labels": ["ubuntu-slim"],
+          "runner_group_name": "GitHub Actions",
+          "created_at": "2026-12-10T11:05:30Z",
+          "started_at": "2026-12-10T11:05:30Z",
+          "completed_at": "2026-12-10T11:05:40Z",
+          "steps": [
+            {
+              "name": "Verify upstream required jobs",
+              "conclusion": "success",
+              "started_at": "2026-12-10T11:05:30Z",
+              "completed_at": "2026-12-10T11:05:40Z"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

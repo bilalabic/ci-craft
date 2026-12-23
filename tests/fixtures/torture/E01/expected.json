@@ -1,0 +1,16 @@
+{
+  "id": "E01",
+  "category": "E",
+  "description": "&base_job anchor with permissions: write-all merged via <<: *base_job",
+  "must_detect": true,
+  "expect": {
+    "file": ".github/workflows/ci.yml",
+    "any_rule_family": [
+      "NO-PERMISSIONS"
+    ],
+    "any_rule_ids": [
+      "GHA-NO-PERMISSIONS"
+    ],
+    "min_findings": 1
+  }
+}

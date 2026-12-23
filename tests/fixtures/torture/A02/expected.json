@@ -1,0 +1,19 @@
+{
+  "id": "A02",
+  "category": "A",
+  "description": "$GITHUB_ENV static <<EOF heredoc delimiter breakout with untrusted PR body",
+  "must_detect": true,
+  "expect": {
+    "file": ".github/workflows/ci.yml",
+    "any_rule_family": [
+      "GITHUB-ENV",
+      "TAINT"
+    ],
+    "any_rule_ids": [
+      "GHA-GITHUB-ENV-INJECTION",
+      "GHA-TAINT-STEP-OUTPUT"
+    ],
+    "min_findings": 1,
+    "line": 20
+  }
+}

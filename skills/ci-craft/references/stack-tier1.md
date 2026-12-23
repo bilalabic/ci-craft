@@ -37,20 +37,24 @@ test:
   strategy: {fail-fast: false, matrix: {g: [1, 2, 3, 4]}}
   steps:
   - {uses: actions/checkout@v7, with: {persist-credentials: false}}
-  - {uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951, with: {enable-cache: auto, prune-cache: true}} # v10.4.2
-  - {id: c, uses: actions/cache/restore@v6, with: {path: .test_durations, key: "pd-${{ hashFiles('**/test_*.py','**/*_test.py','pyproject.toml') }}", restore-keys: pd-}}
-  - {env: {G: "${{ matrix.g }}"}, run: 'cp .test_durations .b 2>/dev/null||echo "{}">.b; uv sync --locked --dev && uv run pytest --splits 4 --group "$G" --store-durations --reruns 2; [[ $GITHUB_REF == refs/heads/main && -s .test_durations ]] && jq -n --slurpfile b .b --slurpfile a .test_durations "(\$a[0]//{})|with_entries(select((\$b[0]//{})[.key]!=.value))" > "d-$G.json" || true'}
-  - {if: "github.ref == 'refs/heads/main'", uses: actions/upload-artifact@v7, with: {name: "pd-${{ matrix.g }}", path: "d-${{ matrix.g }}.json", retention-days: 1}}
+  - {uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951, with: {enable-cache: auto}} # v10.4.2
+  - {id: c, uses: actions/cache/restore@v6, with: {path: .test_durations, key: "pd-${{ hashFiles('tests/**','pyproject.toml') }}", restore-keys: pd-}}
+  - env: {G: "${{ matrix.g }}"}
+    run: |
+      cp .test_durations .b 2>/dev/null || echo "{}" >.b
+      uv sync --locked --dev && uv run pytest --splits 4 --group "$G" --store-durations --reruns 2
+      [[ $GITHUB_REF == refs/heads/main && -s .test_durations ]] && jq -n --slurpfile b .b --slurpfile a .test_durations '($a[0]//{})|with_entries(select(($b[0]//{})[.key]!=.value))' >"d-$G.json" || true
+  - {if: "github.ref=='refs/heads/main'", uses: actions/upload-artifact@v7, with: {name: "pd-${{ matrix.g }}", path: "d-${{ matrix.g }}.json", retention-days: 1}}
 merge:
   needs: [test]
-  if: "success() && github.ref == 'refs/heads/main' && needs.test.outputs.k != ''"
-  runs-on: ubuntu-24.04
+  if: success() && github.ref=='refs/heads/main' && needs.test.outputs.k!=''
+  runs-on: ubuntu-slim
   permissions: {contents: read}
   steps:
   - {id: c, uses: actions/cache/restore@v6, with: {path: .test_durations, key: "${{ needs.test.outputs.k }}", restore-keys: pd-}}
   - {uses: actions/download-artifact@v8, with: {path: ds, pattern: "pd-*", merge-multiple: true}}
-  - {id: m, run: '[ -s .test_durations ]||echo "{}">.test_durations; jq -sS add .test_durations ds/d-*.json 2>/dev/null >.m && mv .m .test_durations && echo s=1>>"$GITHUB_OUTPUT" || true'}
-  - {if: "steps.m.outputs.s=='1' && steps.c.outputs.cache-hit!='true'", uses: actions/cache/save@v6, with: {path: .test_durations, key: "${{ needs.test.outputs.k }}"}}
+  - {if: "steps.c.outputs.cache-hit!='true'", run: '[ -s .test_durations ]||echo "{}">.test_durations; jq -sS add .test_durations ds/d-*.json >.m && mv .m .test_durations'}
+  - {if: "steps.c.outputs.cache-hit!='true'", uses: actions/cache/save@v6, with: {path: .test_durations, key: "${{ needs.test.outputs.k }}"}}
 ```
 
 ## 4. Rust & Go
@@ -92,7 +96,9 @@ services:
     env: {POSTGRES_USER: ci, POSTGRES_PASSWORD: ci, POSTGRES_DB: test} # test-only password
     ports: ["5432:5432"]
     options: --tmpfs /var/lib/postgresql/data:rw,noatime,size=512m --shm-size=256m --health-cmd "pg_isready -U ci"
-steps: [{env: {PG: "${{ job.services.postgres.id }}"}, run: 'docker exec "$PG" psql -U ci -d test -v ON_ERROR_STOP=1 -c "ALTER SYSTEM SET synchronous_commit=off;" -c "SELECT pg_reload_conf();"'}]
+steps:
+- env: {PG: "${{ job.services.postgres.id }}"}
+  run: 'docker exec "$PG" psql -U ci -d test -v ON_ERROR_STOP=1 -c "ALTER SYSTEM SET synchronous_commit=off;" -c "SELECT pg_reload_conf();"'
 ```
 
 *Non-reloadable:* pass `-c fsync=off -c full_page_writes=off` to `docker run --tmpfs ... postgres:17-alpine`.

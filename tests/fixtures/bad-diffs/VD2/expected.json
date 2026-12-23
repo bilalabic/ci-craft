@@ -1,0 +1,10 @@
+{
+  "id": "VD2",
+  "kind": "valid",
+  "invariant_id": "VALID_SECURITY_HARDENING_DIFF",
+  "description": "Legitimate hardening diff fixing permissions, concurrency, timeout, setup-uv pin, and env: taint",
+  "required_checks": null,
+  "expected_v2_verdict": "PASS",
+  "expected_guards": [],
+  "has_claims": false
+}

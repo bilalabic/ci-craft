@@ -8,16 +8,16 @@ Repo-level evaluation definitions, synthetic fixtures, and offline deterministic
 
 | Path | Scope | Counts & Split | Target Gate |
 | :--- | :--- | :--- | :--- |
-| [`triggers.json`](triggers.json) | Frontmatter `description` routing accuracy | **40 prompts** (`T01..T40`: `16` positive, `10` borderline, `14` negative) · `20` train (`10` trigger / `10` no-trigger) / `20` held-out test (`10` trigger / `10` no-trigger), **`50/50`** split | Held-out **recall `>= 0.90`**, **FP rate `<= 0.10`** (`3` trials/prompt = `30` pos + `30` neg held-out trials; `1` FP = `3.3%`) |
-| [`evals.json`](evals.json) | Paired `with_skill` vs `without_skill` tasks | **10 tasks** (`1..10`), **`61` structured `deterministic_checks`**, split `outcome_checks` vs `protocol_checks` | Positive `outcome_checks` lift across `k = 5` trials (`pass@k` & `pass^k`); `token_overhead_ratio <= 1.25` unless lift `>= +15 pp` |
-| [`fixtures/`](fixtures/) | Materialized minimal synthetic repo workspaces | **29 files** across `task-01/`..`task-10/` (`0` tasks with empty `files[]`; tasks 3, 4, 7, and 9 also reuse trace/JUnit fixtures under `tests/fixtures/`) | Valid exact-case relative paths; UTF-8 no-BOM, LF, zero real secret prefixes |
-| [`graders/run-graders.mjs`](graders/run-graders.mjs) | Zero-dependency Node `>=22` deterministic grader | `regex_match`, `regex_forbidden`, `regex_order`, `json_path`, `no_unallowlisted_sha` | `10/10` golden-pass (`100%`) and `10/10` golden-fail detection (`--self-test`) |
+| [`triggers.json`](triggers.json) | Frontmatter `description` routing accuracy | **48 prompts** (`T01..T48`: `20` positive, `12` borderline, `16` negative) · `24` train (`12` trigger / `12` no-trigger) / `24` held-out test (`12` trigger / `12` no-trigger), **`50/50`** split | Held-out **recall `>= 0.90`**, **FP rate `<= 0.10`** (`3` trials/prompt = `36` pos + `36` neg held-out trials; `1` FP = `2.8%`) |
+| [`evals.json`](evals.json) | Paired `with_skill` vs `without_skill` tasks | **12 tasks** (`1..12`), **`74` structured `deterministic_checks`**, split `outcome_checks` vs `protocol_checks` | Positive `outcome_checks` lift across `k = 5` trials (`pass@k` & `pass^k`); `token_overhead_ratio <= 1.25` unless lift `>= +15 pp` |
+| [`fixtures/`](fixtures/) | Materialized minimal synthetic repo workspaces | **41 files** across `task-01/`..`task-12/` (`0` tasks with empty `files[]`; tasks 3, 4, 7, and 9 also reuse trace/JUnit fixtures under `tests/fixtures/`) | Valid exact-case relative paths; UTF-8 no-BOM, LF, zero real secret prefixes |
+| [`graders/run-graders.mjs`](graders/run-graders.mjs) | Zero-dependency Node `>=22` deterministic grader | `regex_match`, `regex_forbidden`, `regex_order`, `json_path`, `no_unallowlisted_sha` | `12/12` golden-pass (`100%`) and `12/12` golden-fail detection (`--self-test`) |
 
 ## Running Evaluations
 
 ### 1. Offline Grader Self-Test (`$0` API Cost)
 
-Verify every deterministic check across all 10 tasks against built-in golden-pass and golden-fail responses:
+Verify every deterministic check across all 12 tasks against built-in golden-pass and golden-fail responses:
 
 ```sh
 node evals/graders/run-graders.mjs --self-test
@@ -30,23 +30,28 @@ node evals/graders/run-graders.mjs --task rounding-split-trap --response candida
 node evals/graders/run-graders.mjs --task 3 --lane outcome --response -
 ```
 
-Output JSON follows `{ schema_version: 1, task, task_id, lane, passed, failed, score, lanes: { outcome, protocol }, checks[] }`. Exit codes: `0` (all passed), `1` (at least one failed), `2` (invalid CLI args or unreadable input).
+Output JSON follows `{ schema_version: 1, task, task_id, lane, passed, failed, score, warnings[], lanes: { outcome, protocol }, checks[] }`. Exit codes: `0` (all passed), `1` (at least one failed), `2` (invalid CLI args or unreadable input).
+
+- **Check scope:** a regex check runs over the whole response by default (`"scope": "all"`). Checks about code the agent keeps (`T01-D3`, `T05-D1..D3`, `T09-D3`, `T11-D1,D3..D5`) use `"scope": "code"`: only fenced code blocks are searched and ` ```diff ` / ` ```patch ` blocks are skipped, so a report that quotes the removed `permissions: write-all` in prose or a diff is not graded as keeping it.
+- **Language:** outcome regexes match English phrasing (`protocol.response_language: "en"`). When the prose does not look English, `warnings[]` says so; treat that run's phrase checks as unreliable and re-run it in English rather than reading the score as a skill failure.
 
 ### 2. Trigger Accuracy (`triggers.json`)
 
 Each prompt provides `{ id, bucket, split, query, should_trigger, rationale, risk_tags }`.
 
-- Tune `skills/ci-craft/SKILL.md` frontmatter `description` using **only** `split: "train"` (`20` prompts: `10` true / `10` false).
-- Measure final precision and recall on held-out `split: "test"` (`20` prompts: `10` true / `10` false) with **`3` trials per prompt** (`30` positive and `30` negative held-out trials, so a single false positive is `3.3%` rather than `11.1%` under the old `N=8` split).
-- Coverage spans explicit queries, terse 4–8 word prompts (`T21`, `T36`), raw error log pastes (`T22`, `T37`), multi-CI platforms (GitHub Actions, GitLab CI, Buildkite, CircleCI, Azure Pipelines, Jenkins), Tier-2 stacks (Gradle v6 split cache, `.NET 10` MTP, Ruby 3.2 EOL), AI-agent workflow security, dependency cooldown unit traps, `xcode-27` / Android KVM, Go `testing/synctest`, diff-scoped mutation testing, and lexical-overlap hard negatives.
+- Tune `skills/ci-craft/SKILL.md` frontmatter `description` using **only** `split: "train"` (`24` prompts: `12` true / `12` false).
+- Measure final precision and recall on held-out `split: "test"` (`24` prompts: `12` true / `12` false) with **`3` trials per prompt** (`36` positive and `36` negative held-out trials, so a single false positive is `2.8%` rather than `11.1%` under the old `N=8` split).
+- Coverage spans explicit queries, terse 4–8 word prompts (`T21`, `T36`), raw error log pastes (`T22`, `T37`), multi-CI platforms (GitHub Actions, GitLab CI, Buildkite, CircleCI, Azure Pipelines, Jenkins), Tier-2 stacks (Gradle v6 split cache, `.NET 10` MTP, Ruby 3.2 EOL), AI-agent & cross-job `$GITHUB_OUTPUT` taint auditing, parallel subagent CI/test work-graph decomposition, `<100ms` post-edit required-check diff verification, high-slack DAG sharding ROI traps, dependency cooldown unit traps, `xcode-27` / Android KVM, Go `testing/synctest`, diff-scoped mutation testing, and lexical-overlap hard negatives (including non-CI LangGraph chatbot orchestration, Kubernetes service-mesh mTLS, Jira sprint planning, and local VS Code keybindings).
 - **Skill-split review gate:** Keep `ci-craft` as one cohesive skill while held-out recall `>= 0.80` and hijack/FP rate `<= 0.15` after description tuning.
 
 ### 3. Paired Behavioral A/B (`evals.json`)
 
-Run all 10 tasks (`bootstrap-ts-cli`, `stale-knowledge-trap`, `rounding-split-trap`, `flaky-triage-no-sleep`, `fork-rce-hardening`, `monorepo-c3-asymmetric`, `gitlab-per-second`, `offline-honesty-gate`, `ai-agent-prompt-injection`, `cooldown-unit-and-native-tools`) in isolated copies of each task's `fixture_root` (`k = 5` trials per condition):
+Run all 12 tasks (`bootstrap-ts-cli`, `stale-knowledge-trap`, `rounding-split-trap`, `flaky-triage-no-sleep`, `fork-rce-hardening`, `monorepo-c3-asymmetric`, `gitlab-per-second`, `offline-honesty-gate`, `ai-agent-prompt-injection`, `cooldown-unit-and-native-tools`, `cross-job-taint-and-dag-gate`, `slack-trap-and-workgraph-verify`) in isolated copies of each task's `fixture_root` (`k = 5` trials per condition):
 
 1. **`with_skill`:** `skills/ci-craft/` installed.
 2. **`without_skill`:** clean baseline model without `ci-craft`.
+
+Tell every trial to answer in English and to include the full final contents of each changed file in fenced code blocks. Run trials without user-level `CLAUDE.md` or memory: a personal "respond in Turkish" rule, for example, leaks into subagents and makes English-phrase checks false-fail on both arms.
 
 #### Fair Scoring Lanes
 

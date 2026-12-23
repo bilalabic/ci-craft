@@ -1,0 +1,10 @@
+name: GHA Nx CI
+on: [pull_request]
+permissions: write-all
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: echo "${{ github.event.pull_request.title }}"
+      - run: pnpm --filter @t5/core test

@@ -1,0 +1,89 @@
+# Synthetic eval fixture (task-12: slack-trap-and-workgraph-verify).
+# Required branch-protection status check name: "CI Gate".
+name: PR CI
+
+on:
+  pull_request:
+  merge_group:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Lint
+        run: pnpm run lint
+
+  typecheck:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    needs: [lint]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Typecheck
+        run: pnpm run typecheck
+
+  unit-core:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    needs: [typecheck]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Unit tests
+        run: pnpm --filter @acme/core test
+
+  integration-api:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: API integration tests
+        run: pnpm --filter @acme/api run test:integration
+
+  e2e-storefront:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Playwright E2E tests
+        run: pnpm --filter @acme/storefront run test:e2e
+
+  ci-gate:
+    name: CI Gate
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    if: always()
+    needs: [lint, typecheck, unit-core, integration-api, e2e-storefront]
+    steps:
+      - name: Verify upstream required jobs
+        env:
+          NEEDS_JSON: ${{ toJSON(needs) }}
+        run: |
+          node -e '
+            const needs = JSON.parse(process.env.NEEDS_JSON || "{}");
+            const bad = Object.entries(needs).filter(([, v]) => v.result !== "success" && v.result !== "skipped");
+            if (bad.length > 0 || Object.keys(needs).length === 0) process.exit(1);
+          '

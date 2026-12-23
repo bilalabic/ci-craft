@@ -1,0 +1,10 @@
+# Licensed under the Apache License, Version 2.0 (see root LICENSE).
+name: Container Scan
+on: [pull_request]
+jobs:
+  trivy:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - uses: aquasecurity/trivy-action@0.28.0

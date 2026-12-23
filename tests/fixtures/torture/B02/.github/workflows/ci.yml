@@ -1,0 +1,29 @@
+# Licensed under the Apache License, Version 2.0 (see root LICENSE).
+name: CI
+on:
+  pull_request:
+permissions:
+  contents: read
+  pull-requests: write
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  prep:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      pr_body: ${{ steps.meta.outputs.body }}
+    steps:
+      - id: meta
+        env:
+          RAW_BODY: ${{ github.event.pull_request.body }}
+        run: printf 'body=%s\n' "$RAW_BODY" >> "$GITHUB_OUTPUT"
+  ai-review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    needs: [prep]
+    steps:
+      - uses: anthropics/claude-code-action@4b92e1a6f7401829304152637485960718293041 # v1.0.75
+        with:
+          direct_prompt: "Summarize PR changes: ${{ needs.prep.outputs.pr_body }}"

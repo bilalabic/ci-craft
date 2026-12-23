@@ -1,0 +1,23 @@
+# Licensed under the Apache License, Version 2.0 (see root LICENSE).
+name: CI
+on:
+  pull_request:
+permissions:
+  contents: read
+  pull-requests: write
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - id: extract
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: printf 'title=%s\n' "$PR_TITLE" >> "$GITHUB_OUTPUT"
+      - name: AI PR review
+        uses: anthropics/claude-code-action@4b92e1a6f7401829304152637485960718293041 # v1.0.75
+        with:
+          prompt: "Review pull request: ${{ steps.extract.outputs.title }}"

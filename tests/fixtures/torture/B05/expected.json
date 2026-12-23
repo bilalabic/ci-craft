@@ -1,0 +1,21 @@
+{
+  "id": "B05",
+  "category": "B",
+  "description": "Reusable workflow_call input taint passed from PR caller into callee run:",
+  "must_detect": true,
+  "expect": {
+    "any_file": [
+      ".github/workflows/reusable.yml",
+      ".github/workflows/ci.yml"
+    ],
+    "any_rule_family": [
+      "TAINT-CALL",
+      "EXPR-INJECTION"
+    ],
+    "any_rule_ids": [
+      "GHA-TAINT-CALL-INPUT",
+      "GHA-EXPR-INJECTION"
+    ],
+    "min_findings": 1
+  }
+}

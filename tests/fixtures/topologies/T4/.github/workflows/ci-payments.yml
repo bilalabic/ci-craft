@@ -1,0 +1,10 @@
+name: Payments CI
+on: [pull_request]
+permissions: write-all
+jobs:
+  test:
+    runs-on: macos-13
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/common
+      - run: echo "${{ github.event.pull_request.title }}"

@@ -1,0 +1,6 @@
+# Licensed under the Apache License, Version 2.0 (see root LICENSE).
+name: Common Bootstrap
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4

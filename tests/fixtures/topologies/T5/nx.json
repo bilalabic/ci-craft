@@ -1,0 +1,7 @@
+{
+  "tasksRunnerOptions": {
+    "default": {
+      "runner": "@nx/s3-cache"
+    }
+  }
+}

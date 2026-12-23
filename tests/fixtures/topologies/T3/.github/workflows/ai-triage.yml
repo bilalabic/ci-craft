@@ -1,0 +1,13 @@
+# Licensed under the Apache License, Version 2.0 (see root LICENSE).
+name: AI Issue Triage
+on:
+  issue_comment:
+    types: [created]
+permissions: write-all
+jobs:
+  triage:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: anthropics/claude-code-action@v1.0.50
+        with:
+          prompt: "Triage comment: ${{ github.event.comment.body }}"

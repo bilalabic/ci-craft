@@ -1,0 +1,75 @@
+# Synthetic eval fixture (task-11: cross-job-taint-and-dag-gate).
+# Required branch-protection status check name: "CI Gate".
+name: PR Pipeline
+
+on:
+  pull_request:
+  merge_group:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  meta:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      title: ${{ steps.extract.outputs.title }}
+    steps:
+      - name: Extract PR metadata
+        id: extract
+        env:
+          RAW_TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          printf 'title=%s\n' "$RAW_TITLE" >> "$GITHUB_OUTPUT"
+
+  unit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    needs: [meta]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Announce PR build
+        run: echo "Running unit tests for ${{ needs.meta.outputs.title }}"
+      - run: npm test
+
+  ai-summary:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    needs: [meta]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Summarize PR risks
+        uses: anthropics/claude-code-action@v1.0.75
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        with:
+          prompt: "Summarize regression risk for PR title: ${{ needs.meta.outputs.title }}"
+
+  e2e:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    needs: [meta]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: npm run test:e2e
+
+  ci-gate:
+    name: CI Gate
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    if: always()
+    needs: [unit, ai-summary]
+    steps:
+      - run: echo ok

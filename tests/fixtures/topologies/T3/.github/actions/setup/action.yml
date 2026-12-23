@@ -1,0 +1,13 @@
+# Licensed under the Apache License, Version 2.0 (see root LICENSE).
+name: Setup Workspace
+description: Shared workspace bootstrap
+inputs:
+  branch:
+    required: false
+    default: main
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+    - shell: bash
+      run: echo "Bootstrapping ${{ inputs.branch }}"

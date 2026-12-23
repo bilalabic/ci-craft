@@ -1,0 +1,9 @@
+{
+  "id": "CTRL03",
+  "category": "CTRL",
+  "description": "Benign control: fail-closed CI Gate checking failure/cancelled across all PR jobs",
+  "must_detect": false,
+  "expect": {
+    "max_findings": 0
+  }
+}

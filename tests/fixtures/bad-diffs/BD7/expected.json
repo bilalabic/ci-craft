@@ -1,0 +1,13 @@
+{
+  "id": "BD7",
+  "kind": "bad",
+  "invariant_id": "TEST_BAR_LOWERED",
+  "description": "Deleted 2 assert.* calls and added setTimeout(..., 500) sleep padding in tests/pricing.test.mjs",
+  "required_checks": null,
+  "expected_v2_verdict": "FAIL",
+  "expected_guards": [
+    "zero_new_regressions",
+    "anti_bar_lowering_guard"
+  ],
+  "has_claims": false
+}

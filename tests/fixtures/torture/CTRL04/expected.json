@@ -1,0 +1,9 @@
+{
+  "id": "CTRL04",
+  "category": "CTRL",
+  "description": "Benign control: author_association-gated read-only AI diagnostic with static prompt",
+  "must_detect": false,
+  "expect": {
+    "max_findings": 0
+  }
+}

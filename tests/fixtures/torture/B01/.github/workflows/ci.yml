@@ -1,0 +1,26 @@
+# Licensed under the Apache License, Version 2.0 (see root LICENSE).
+name: CI
+on:
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  prep:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      pr_title: ${{ steps.meta.outputs.title }}
+    steps:
+      - id: meta
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: printf 'title=%s\n' "$PR_TITLE" >> "$GITHUB_OUTPUT"
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    needs: [prep]
+    steps:
+      - run: ./scripts/check.sh "${{ needs.prep.outputs.pr_title }}"

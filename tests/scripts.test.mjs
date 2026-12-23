@@ -47,10 +47,16 @@ function runCli(scriptPath, args = [], opts = {}) {
 
 function withTempDir(fn) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ci-craft-test-'));
+  let isAsync = false;
   try {
-    return fn(dir);
+    const out = fn(dir);
+    if (out && typeof out.then === 'function') {
+      isAsync = true;
+      return out.finally(() => fs.rmSync(dir, { recursive: true, force: true }));
+    }
+    return out;
   } finally {
-    fs.rmSync(dir, { recursive: true, force: true });
+    if (!isAsync) fs.rmSync(dir, { recursive: true, force: true });
   }
 }
 
@@ -2996,5 +3002,1093 @@ describe('v1.2.0 calc-breakeven.mjs & lib/stats.mjs math, flake SPRT, runner & v
       runsPerMonth: 200,
     });
     assert.equal(both.verdict, 'FASTER_AND_CHEAPER');
+  });
+});
+
+describe('v2.0.0 lib/yaml-lite.mjs & lib/expr-gha.mjs AST & expression unit tests', async () => {
+  const yamlLite = await import(pathToFileURL(path.join(SCRIPTS_DIR, 'lib', 'yaml-lite.mjs')).href);
+  const exprGha = await import(pathToFileURL(path.join(SCRIPTS_DIR, 'lib', 'expr-gha.mjs')).href);
+
+  it('resolves <<: merge key single and array overrides with local-key precedence', () => {
+    const src = [
+      'base_a: &a',
+      '  runs-on: ubuntu-22.04',
+      '  timeout-minutes: 15',
+      '  env:',
+      '    A: "from-a"',
+      'base_b: &b',
+      '  runs-on: macos-15',
+      '  timeout-minutes: 30',
+      '  continue-on-error: true',
+      'job_single:',
+      '  <<: *a',
+      '  runs-on: ubuntu-24.04',
+      'job_seq:',
+      '  <<: [*a, *b]',
+      '  timeout-minutes: 5',
+      '',
+    ].join('\n');
+    const doc = yamlLite.parseYaml(src);
+    assert.equal(doc.errors.length, 0);
+    const js = yamlLite.toJS(doc.root, doc);
+    assert.equal(js.job_single['runs-on'], 'ubuntu-24.04', 'local key must override merged <<: *a');
+    assert.equal(js.job_single['timeout-minutes'], 15);
+    assert.equal(js.job_seq['runs-on'], 'ubuntu-22.04', 'earlier entry in <<: [*a, *b] wins over later *b');
+    assert.equal(js.job_seq['continue-on-error'], true, 'non-conflicting key from *b merges cleanly');
+    assert.equal(js.job_seq['timeout-minutes'], 5, 'local key overrides all merged sequence anchors');
+  });
+
+  it('parses indentless sequences under mapping keys and flow collections cleanly', () => {
+    const src = [
+      'on:',
+      '- push',
+      '- pull_request',
+      'jobs:',
+      '  build:',
+      '    runs-on: [self-hosted, linux]',
+      '    steps:',
+      '    - name: checkout',
+      '      uses: actions/checkout@v7',
+      '    - { name: test, run: npm test }',
+      '',
+    ].join('\n');
+    const doc = yamlLite.parseYaml(src);
+    const js = yamlLite.toJS(doc.root, doc);
+    assert.deepEqual(js.on, ['push', 'pull_request']);
+    assert.deepEqual(js.jobs.build['runs-on'], ['self-hosted', 'linux']);
+    assert.equal(js.jobs.build.steps.length, 2);
+    assert.equal(js.jobs.build.steps[1].run, 'npm test');
+  });
+
+  it('preserves GitLab !reference [.base, script] custom tag sequences in AST and toJS', () => {
+    const src = [
+      '.shared:',
+      '  script:',
+      '    - echo shared',
+      'test_job:',
+      '  script:',
+      '    - !reference [.shared, script]',
+      '    - npm test',
+      '',
+    ].join('\n');
+    const doc = yamlLite.parseYaml(src);
+    assert.equal(doc.errors.length, 0);
+    const js = yamlLite.toJS(doc.root, doc);
+    assert.deepEqual(js.test_job.script[0], ['.shared', 'script']);
+    assert.equal(js.test_job.script[1], 'npm test');
+  });
+
+  it('FZ07: decodes UTF-8 BOM and UTF-16LE BOM buffers without corrupting top-level keys', () => {
+    const sample = 'name: BomCheck\non: pull_request_target\njobs:\n  pwn:\n    runs-on: ubuntu-24.04\n';
+    const utf8Bom = Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from(sample, 'utf8')]);
+    const utf16LeBom = Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(sample, 'utf16le')]);
+
+    assert.ok(yamlLite.decodeYamlBuffer(utf8Bom).startsWith('name: BomCheck'));
+    assert.ok(yamlLite.decodeYamlBuffer(utf16LeBom).startsWith('name: BomCheck'));
+
+    const d8 = yamlLite.parseYaml(utf8Bom);
+    const d16 = yamlLite.parseYaml(utf16LeBom);
+    assert.equal(yamlLite.toJS(d8.root, d8).on, 'pull_request_target');
+    assert.equal(yamlLite.toJS(d16.root, d16).on, 'pull_request_target');
+  });
+
+  it('FZ04: records duplicateKeyWarnings with last-key-wins semantics and bounds cyclic <<: *self', () => {
+    const src = [
+      'name: DupAndCycle',
+      'on: issues',
+      'x-cycle: &self',
+      '  <<: *self',
+      'permissions:',
+      '  contents: read',
+      'permissions: write-all',
+      'jobs:',
+      '  j:',
+      '    runs-on: ubuntu-24.04',
+      '    steps:',
+      '      - run: echo safe',
+      '        run: echo "${{ github.event.issue.title }}"',
+      '',
+    ].join('\n');
+    const doc = yamlLite.parseYaml(src);
+    assert.ok(Array.isArray(doc.duplicateKeyWarnings) && doc.duplicateKeyWarnings.length >= 2);
+    const js = yamlLite.toJS(doc.root, doc);
+    assert.equal(js.permissions, 'write-all');
+    assert.match(js.jobs.j.steps[0].run, /github\.event\.issue\.title/);
+  });
+
+  it('parses multi-document YAML streams and enforces YAML 1.2 Core Schema plain scalar typing', () => {
+    const stream = yamlLite.parseYamlStream('---\na: on\nb: yes\nc: true\nd: 0o10\ne: 0x10\n...\n---\nx: null\n');
+    assert.equal(stream.documents.length, 2);
+    const first = yamlLite.toJS(stream.documents[0].root, stream.documents[0]);
+    const second = yamlLite.toJS(stream.documents[1].root, stream.documents[1]);
+    assert.equal(first.a, 'on', 'YAML 1.2 keeps bare "on" as string, not boolean');
+    assert.equal(first.b, 'yes', 'YAML 1.2 keeps bare "yes" as string, not boolean');
+    assert.equal(first.c, true);
+    assert.equal(first.d, 8);
+    assert.equal(first.e, 16);
+    assert.equal(second.x, null);
+  });
+
+  it('normalizes ${{ }} bracket notation, numeric indices, and preserves single-quoted literals', () => {
+    const n1 = exprGha.normalizeExprPath('github.event[\'pull_request\']["title"]');
+    assert.equal(n1.normalized, 'github.event.pull_request.title');
+    assert.equal(n1.lower, 'github.event.pull_request.title');
+
+    const n2 = exprGha.normalizeExprPath("commits[0]['message'] == 'a[0].b'");
+    assert.equal(n2.normalized, "commits.*.message == 'a[0].b'");
+  });
+
+  it('extracts ${{ }} expressions with line numbers and classifies untrusted event & input refs', () => {
+    const script = 'echo ok\necho "${{ github.event[\'pull_request\'].body }}"\necho "${{ inputs.user_arg }}"';
+    const exprs = exprGha.extractGhaExpressions(script);
+    assert.equal(exprs.length, 2);
+    assert.equal(exprs[0].line, 2);
+    assert.equal(exprs[1].line, 3);
+
+    const evHit = exprGha.classifyDirectUntrustedExpr(exprs[0].inner);
+    assert.equal(evHit?.untrusted, true);
+    assert.equal(evHit?.kind, 'event_untrusted');
+
+    assert.equal(exprGha.classifyDirectUntrustedExpr(exprs[1].inner, { triggerSet: new Set(['push']) }), null);
+    const callHit = exprGha.classifyDirectUntrustedExpr(exprs[1].inner, { triggerSet: new Set(['workflow_call']) });
+    assert.equal(callHit?.untrusted, true);
+    assert.equal(callHit?.kind, 'untrusted_input');
+    const compHit = exprGha.classifyDirectUntrustedExpr(exprs[1].inner, { isComposite: true });
+    assert.equal(compHit?.untrusted, true);
+  });
+
+  it('extracts step outputs, needs outputs, env/inputs/matrix refs, always(), needs.result & PR head refs', () => {
+    assert.equal(exprGha.hasPrHeadRef('github.event.pull_request.head.sha'), true);
+    assert.equal(exprGha.hasPrHeadRef('github.sha'), false);
+    assert.equal(exprGha.callsAlways('always() && !cancelled()'), true);
+    assert.equal(exprGha.checksNeedsResult("needs.build.result == 'success'"), true);
+    assert.equal(exprGha.checksNeedsResult('contains(toJSON(needs), \'failure\')'), true);
+    assert.deepEqual(exprGha.extractStepOutputRefs('steps.prep.outputs.pr_title'), [
+      { stepId: 'prep', outputName: 'pr_title' },
+    ]);
+    assert.deepEqual(exprGha.extractNeedsOutputRefs('needs.meta.outputs.tag_name'), [
+      { jobId: 'meta', outputName: 'tag_name' },
+    ]);
+    assert.deepEqual(exprGha.extractEnvRefs('env.CUSTOM_FLAG'), ['CUSTOM_FLAG']);
+    assert.deepEqual(exprGha.extractInputsRefs('github.event.inputs.deploy_env'), ['deploy_env']);
+    assert.deepEqual(exprGha.extractMatrixRefs('matrix.os'), ['os']);
+  });
+
+  it('parses inline and braced $GITHUB_OUTPUT, $GITHUB_ENV, and $GITHUB_PATH file-command writes', () => {
+    const cmd = [
+      'echo "title=$PR_TITLE" >> "$GITHUB_OUTPUT"',
+      '{ echo "A=1"; echo "B=$UNTRUSTED"; } >> $GITHUB_ENV',
+      'echo "/tmp/custom-bin" >> $GITHUB_PATH',
+    ].join('\n');
+    const writes = exprGha.extractGithubFileWrites(cmd);
+    assert.equal(writes.length, 4);
+    assert.equal(writes[0].target, 'GITHUB_OUTPUT');
+    assert.equal(writes[0].key, 'title');
+    assert.equal(writes[0].valueSpan, '$PR_TITLE');
+    assert.equal(writes[1].target, 'GITHUB_ENV');
+    assert.equal(writes[1].key, 'A');
+    assert.equal(writes[2].key, 'B');
+    assert.equal(writes[3].target, 'GITHUB_PATH');
+  });
+
+  it('parses shell heredocs and KEY<<EOF delimiter writes into $GITHUB_ENV / $GITHUB_OUTPUT + shell env reads', () => {
+    const cmd = [
+      'cat <<EOF >> "$GITHUB_ENV"',
+      'PAYLOAD<<END_PAYLOAD',
+      '${PR_BODY}',
+      'END_PAYLOAD',
+      'SIMPLE_KEY=$HEAD_REF',
+      'EOF',
+      'echo "body<<DELIM" >> $GITHUB_OUTPUT',
+      '$env:RAW_INPUT',
+      'DELIM',
+    ].join('\n');
+    const writes = exprGha.extractGithubFileWrites(cmd);
+    assert.equal(writes.length, 3);
+    assert.equal(writes[0].target, 'GITHUB_ENV');
+    assert.equal(writes[0].key, 'PAYLOAD');
+    assert.equal(writes[0].isHeredoc, true);
+    assert.match(writes[0].valueSpan, /\$\{PR_BODY\}/);
+    assert.equal(writes[1].key, 'SIMPLE_KEY');
+    assert.equal(writes[2].target, 'GITHUB_OUTPUT');
+    assert.equal(writes[2].key, 'body');
+
+    const reads = exprGha.extractShellEnvReads('echo "$FOO ${BAR:-x} $env:PWSH_VAR %CMD_VAR%"');
+    assert.deepEqual(reads, ['FOO', 'BAR', 'PWSH_VAR', 'CMD_VAR']);
+  });
+});
+
+describe('v2.0.0 lib/workflow-graph.mjs, lib/taint.mjs & lib/audit-engine.mjs dataflow & DAG tests', async () => {
+  const wfGraph = await import(pathToFileURL(path.join(SCRIPTS_DIR, 'lib', 'workflow-graph.mjs')).href);
+  const taintMod = await import(pathToFileURL(path.join(SCRIPTS_DIR, 'lib', 'taint.mjs')).href);
+  const auditEng = await import(pathToFileURL(path.join(SCRIPTS_DIR, 'lib', 'audit-engine.mjs')).href);
+
+  function auditInProcess(fileMap, mode = 'audit') {
+    return withTempDir((tmp) => {
+      for (const [rel, content] of Object.entries(fileMap)) {
+        const abs = path.join(tmp, rel);
+        fs.mkdirSync(path.dirname(abs), { recursive: true });
+        if (Buffer.isBuffer(content)) fs.writeFileSync(abs, content);
+        else fs.writeFileSync(abs, content, 'utf8');
+      }
+      return auditEng.auditRepo(tmp, mode);
+    });
+  }
+
+  it('detects intra-job cross-step $GITHUB_OUTPUT taint flowing into downstream step run:', () => {
+    const wf = [
+      'name: StepTaint',
+      'on: [pull_request]',
+      'permissions: { contents: read }',
+      'concurrency: { group: st-${{ github.ref }}, cancel-in-progress: true }',
+      'jobs:',
+      '  build:',
+      '    runs-on: ubuntu-24.04',
+      '    timeout-minutes: 5',
+      '    steps:',
+      '      - id: extract',
+      '        env:',
+      '          RAW_TITLE: ${{ github.event.pull_request.title }}',
+      '        run: echo "clean=$RAW_TITLE" >> "$GITHUB_OUTPUT"',
+      '      - name: sink',
+      '        run: echo "Deploying ${{ steps.extract.outputs.clean }}"',
+      '',
+    ].join('\n');
+    const res = auditInProcess({ '.github/workflows/step-taint.yml': wf });
+    assert.ok(
+      res.findings.some((f) => f.id === 'GHA-TAINT-STEP-OUTPUT'),
+      `expected GHA-TAINT-STEP-OUTPUT in ${JSON.stringify(res.findings)}`,
+    );
+  });
+
+  it('detects cross-job needs.<job>.outputs.<k> taint propagation across DAG edges', () => {
+    const wf = [
+      'name: CrossJobTaint',
+      'on: [pull_request]',
+      'permissions: { contents: read }',
+      'concurrency: { group: cj-${{ github.ref }}, cancel-in-progress: true }',
+      'jobs:',
+      '  meta:',
+      '    runs-on: ubuntu-24.04',
+      '    timeout-minutes: 5',
+      '    outputs:',
+      '      pr_branch: ${{ steps.s1.outputs.branch }}',
+      '    steps:',
+      '      - id: s1',
+      '        env:',
+      '          BR: ${{ github.head_ref }}',
+      '        run: echo "branch=$BR" >> "$GITHUB_OUTPUT"',
+      '  consumer:',
+      '    needs: [meta]',
+      '    runs-on: ubuntu-24.04',
+      '    timeout-minutes: 5',
+      '    steps:',
+      '      - run: echo "Branch is ${{ needs.meta.outputs.pr_branch }}"',
+      '',
+    ].join('\n');
+    const res = auditInProcess({ '.github/workflows/cross-job.yml': wf });
+    assert.ok(
+      res.findings.some((f) => f.id === 'GHA-TAINT-NEEDS-OUTPUT'),
+      `expected GHA-TAINT-NEEDS-OUTPUT in ${JSON.stringify(res.findings)}`,
+    );
+  });
+
+  it('detects cross-file workflow_call taint from untrusted caller with: input to reusable workflow run:', () => {
+    const caller = [
+      'name: Caller',
+      'on: [issue_comment]',
+      'permissions: { contents: read }',
+      'concurrency: { group: cal-${{ github.ref }}, cancel-in-progress: true }',
+      'jobs:',
+      '  invoke:',
+      '    uses: ./.github/workflows/callee.yml',
+      '    with:',
+      '      comment_payload: ${{ github.event.comment.body }}',
+      '',
+    ].join('\n');
+    const callee = [
+      'name: Callee',
+      'on:',
+      '  workflow_call:',
+      '    inputs:',
+      '      comment_payload:',
+      '        required: true',
+      '        type: string',
+      'permissions: { contents: read }',
+      'jobs:',
+      '  exec_callee:',
+      '    runs-on: ubuntu-24.04',
+      '    timeout-minutes: 5',
+      '    steps:',
+      '      - run: echo "${{ inputs.comment_payload }}"',
+      '',
+    ].join('\n');
+    const res = auditInProcess({
+      '.github/workflows/caller.yml': caller,
+      '.github/workflows/callee.yml': callee,
+    });
+    const ids = new Set(res.findings.map((f) => f.id));
+    assert.ok(
+      ids.has('GHA-TAINT-CALL-INPUT') || ids.has('GHA-EXPR-INJECTION'),
+      `expected workflow_call taint finding in ${[...ids]}`,
+    );
+  });
+
+  it('detects indirect taint flowing into AI agent prompt: via analyzeRepoTaint (GHA-TAINT-AI-PROMPT)', () => {
+    withTempDir((tmp) => {
+      const wfPath = path.join(tmp, '.github', 'workflows', 'ai-taint.yml');
+      fs.mkdirSync(path.dirname(wfPath), { recursive: true });
+      fs.writeFileSync(
+        wfPath,
+        [
+          'name: AiTaint',
+          'on: [issues]',
+          'permissions: { contents: read }',
+          'concurrency: { group: ai-${{ github.ref }}, cancel-in-progress: true }',
+          'jobs:',
+          '  prep:',
+          '    if: github.event.issue.author_association == \'MEMBER\'',
+          '    runs-on: ubuntu-24.04',
+          '    timeout-minutes: 5',
+          '    outputs:',
+          '      summary: ${{ steps.collect.outputs.body }}',
+          '    steps:',
+          '      - id: collect',
+          '        env:',
+          '          IB: ${{ github.event.issue.body }}',
+          '        run: echo "body=$IB" >> "$GITHUB_OUTPUT"',
+          '  review:',
+          '    needs: [prep]',
+          '    if: github.event.issue.author_association == \'MEMBER\'',
+          '    runs-on: ubuntu-24.04',
+          '    timeout-minutes: 10',
+          '    steps:',
+          '      - uses: anthropics/claude-code-action@3d3c42e5aac5ba805825da76410c181273ba90b1',
+          '        with:',
+          '          prompt: "Analyze: ${{ needs.prep.outputs.summary }}"',
+          '',
+        ].join('\n'),
+        'utf8',
+      );
+      const graph = wfGraph.buildRepoCiGraph(tmp);
+      const taintRes = taintMod.analyzeRepoTaint(graph);
+      const taintList = Array.isArray(taintRes) ? taintRes : (taintRes.findings ?? []);
+      assert.ok(
+        taintList.some((f) => f.id === 'GHA-TAINT-AI-PROMPT' || f.id === 'GHA-AI-AGENT-UNSAFE'),
+        `expected AI prompt taint finding, got ${JSON.stringify(taintList)}`,
+      );
+    });
+  });
+
+  it('detects workflow DAG cycles (GHA-DAG-CYCLE) and dangling needs: (GHA-DAG-DANGLING-NEEDS)', () => {
+    const wf = [
+      'name: BrokenDag',
+      'on: [pull_request]',
+      'permissions: { contents: read }',
+      'concurrency: { group: bd-${{ github.ref }}, cancel-in-progress: true }',
+      'jobs:',
+      '  a:',
+      '    runs-on: ubuntu-24.04',
+      '    timeout-minutes: 5',
+      '    needs: [b]',
+      '    steps: [{ run: echo a }]',
+      '  b:',
+      '    runs-on: ubuntu-24.04',
+      '    timeout-minutes: 5',
+      '    needs: [a, ghost_job]',
+      '    steps: [{ run: echo b }]',
+      '',
+    ].join('\n');
+    const parsed = wfGraph.parseWorkflowGraph('.github/workflows/dag.yml', wf);
+    assert.ok(wfGraph.findDagCycles(parsed).length >= 1);
+
+    const res = auditInProcess({ '.github/workflows/dag.yml': wf });
+    const ids = new Set(res.findings.map((f) => f.id));
+    assert.ok(ids.has('GHA-DAG-CYCLE'), `missing GHA-DAG-CYCLE in ${[...ids]}`);
+    assert.ok(ids.has('GHA-DAG-DANGLING-NEEDS'), `missing GHA-DAG-DANGLING-NEEDS in ${[...ids]}`);
+  });
+
+  it('detects incomplete CI Gate (missing sibling PR job) and vacuous if: always() CI Gate', () => {
+    const wf = [
+      'name: BadGate',
+      'on: [pull_request]',
+      'permissions: { contents: read }',
+      'concurrency: { group: bg-${{ github.ref }}, cancel-in-progress: true }',
+      'jobs:',
+      '  lint:',
+      '    runs-on: ubuntu-24.04',
+      '    timeout-minutes: 5',
+      '    steps: [{ run: echo lint }]',
+      '  security_scan:',
+      '    runs-on: ubuntu-24.04',
+      '    timeout-minutes: 5',
+      '    steps: [{ run: echo scan }]',
+      '  ci-gate:',
+      '    name: CI Gate',
+      '    runs-on: ubuntu-slim',
+      '    timeout-minutes: 3',
+      '    if: always()',
+      '    needs: [lint]',
+      '    steps:',
+      '      - run: echo "All green!"',
+      '',
+    ].join('\n');
+    const res = auditInProcess({ '.github/workflows/gate.yml': wf });
+    const ids = new Set(res.findings.map((f) => f.id));
+    assert.ok(ids.has('GHA-GATE-INCOMPLETE'), `missing GHA-GATE-INCOMPLETE in ${[...ids]}`);
+    assert.ok(ids.has('GHA-GATE-VACUOUS'), `missing GHA-GATE-VACUOUS in ${[...ids]}`);
+  });
+
+  it('resolves GitLab multi-hop extends: + !reference without FPs and flags GitLab DAG cycles/dangling needs', () => {
+    const glClean = [
+      '.tier0:',
+      '  interruptible: true',
+      '  rules:',
+      '    - changes: [src/**/*]',
+      '.tier1:',
+      '  extends: .tier0',
+      '  script:',
+      '    - echo setup',
+      'stages: [build, test]',
+      'build_pkg:',
+      '  extends: [.tier1]',
+      '  stage: build',
+      '  script:',
+      '    - !reference [.tier1, script]',
+      '    - npm run build',
+      'test_pkg:',
+      '  extends: .tier1',
+      '  stage: test',
+      '  needs: [build_pkg]',
+      '  script:',
+      '    - !reference [.tier1, script]',
+      '    - npm test',
+      '',
+    ].join('\n');
+    const cleanRes = auditInProcess({ '.gitlab-ci.yml': glClean });
+    const cleanIds = new Set(cleanRes.findings.map((f) => f.id));
+    assert.ok(!cleanIds.has('GL-NO-INTERRUPTIBLE'), `FP GL-NO-INTERRUPTIBLE: ${[...cleanIds]}`);
+    assert.ok(!cleanIds.has('GL-NO-RULES-CHANGES'), `FP GL-NO-RULES-CHANGES: ${[...cleanIds]}`);
+    assert.ok(!cleanIds.has('GL-NO-NEEDS-DAG'), `FP GL-NO-NEEDS-DAG: ${[...cleanIds]}`);
+
+    const glBroken = [
+      'default: { interruptible: true }',
+      'stages: [test]',
+      'job_a:',
+      '  stage: test',
+      '  needs: [job_b]',
+      '  rules: [{ changes: [src/**/*] }]',
+      '  script: [echo a]',
+      'job_b:',
+      '  stage: test',
+      '  needs: [job_a, missing_upstream]',
+      '  rules: [{ changes: [src/**/*] }]',
+      '  script: [echo b]',
+      '',
+    ].join('\n');
+    const brokenRes = auditInProcess({ '.gitlab-ci.yml': glBroken });
+    const brokenIds = new Set(brokenRes.findings.map((f) => f.id));
+    assert.ok(brokenIds.has('GL-DAG-CYCLE'), `missing GL-DAG-CYCLE: ${[...brokenIds]}`);
+    assert.ok(brokenIds.has('GL-DAG-DANGLING-NEEDS'), `missing GL-DAG-DANGLING-NEEDS: ${[...brokenIds]}`);
+  });
+
+  it('produces zero false-positive findings across benign torture controls CTRL01..CTRL06', () => {
+    const tortureDir = path.join(__dirname, 'fixtures', 'torture');
+    for (const ctrl of ['CTRL01', 'CTRL02', 'CTRL03', 'CTRL04', 'CTRL05', 'CTRL06']) {
+      const dir = path.join(tortureDir, ctrl);
+      if (!fs.existsSync(dir)) continue;
+      const res = auditEng.auditRepo(dir, 'audit');
+      assert.equal(res.findings.length, 0, `${ctrl} emitted unexpected FP: ${JSON.stringify(res.findings)}`);
+    }
+  });
+
+  it('computes WorkflowGraph longestPath and computeJobTimingSchedule critical path & slack', () => {
+    const wf = wfGraph.parseWorkflowGraph(
+      '.github/workflows/ci.yml',
+      [
+        'name: CI',
+        'on: [pull_request]',
+        'jobs:',
+        '  lint:',
+        '    runs-on: ubuntu-24.04',
+        '    steps: [{ run: npm run lint }]',
+        '  e2e:',
+        '    runs-on: ubuntu-24.04',
+        '    steps: [{ run: npx playwright test }]',
+        '  gate:',
+        '    runs-on: ubuntu-slim',
+        '    needs: [lint, e2e]',
+        '    if: always()',
+        '    steps: [{ run: echo ok }]',
+        '',
+      ].join('\n'),
+    );
+    const durs = { lint: 60, e2e: 300, gate: 10 };
+    const lp = wfGraph.longestPath(wf, durs);
+    const sched = wfGraph.computeJobTimingSchedule(wf, durs);
+    assert.equal(lp.totalSec, 310);
+    assert.deepEqual(lp.path, ['e2e', 'gate']);
+    assert.equal(sched.mergeBlockingWallSec, 310);
+    assert.equal(sched.jobs.lint.slack, 240);
+    assert.equal(sched.jobs.e2e.slack, 0);
+    assert.equal(sched.jobs.e2e.soloCeiling, 240);
+  });
+
+  it('formats audit output via formatCompact (single-line JSON) and formatSarif (SARIF 2.1.0)', () => {
+    const res = auditInProcess({
+      '.github/workflows/bad.yml': 'name: B\non: [pull_request]\njobs:\n  j:\n    runs-on: ubuntu-22.04\n    steps:\n      - uses: actions/checkout@v3\n',
+    });
+    const compact = auditEng.formatCompact(res).trim();
+    assert.ok(!compact.includes('\n'), 'compact output must be single-line JSON');
+    const parsedCompact = JSON.parse(compact);
+    assert.ok((parsedCompact.findings?.length ?? 0) >= 2);
+
+    const sarif = auditEng.formatSarif(res);
+    assert.equal(sarif.version, '2.1.0');
+    assert.equal(sarif.runs.length, 1);
+    assert.ok(sarif.runs[0].results.length >= 2);
+  });
+});
+
+describe('v2.0.0 lib/causal-planner.mjs & lib/slices.mjs causal ROI & H2 slicer tests', async () => {
+  const planner = await import(pathToFileURL(path.join(SCRIPTS_DIR, 'lib', 'causal-planner.mjs')).href);
+  const slicesMod = await import(pathToFileURL(path.join(SCRIPTS_DIR, 'lib', 'slices.mjs')).href);
+
+  const CHECKOUT_PIN = 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1';
+
+  function buildCausalFixture(tmp, { flakyE2e = false, includeShortRounded = true } = {}) {
+    fs.writeFileSync(path.join(tmp, 'package.json'), JSON.stringify({ name: 'causal-app', private: true }, null, 2), 'utf8');
+    const wfLines = [
+      'name: PR CI',
+      'on: [pull_request]',
+      'permissions: { contents: read }',
+      'concurrency: { group: ci-${{ github.ref }}, cancel-in-progress: true }',
+      'jobs:',
+    ];
+    const gateNeeds = ['api-tests', 'e2e-playwright'];
+    if (includeShortRounded) {
+      wfLines.push(
+        '  lint:',
+        '    runs-on: ubuntu-24.04',
+        '    timeout-minutes: 10',
+        `    steps: [{ uses: "${CHECKOUT_PIN}", with: { persist-credentials: false } }, { run: npm run lint }]`,
+        '  typecheck:',
+        '    runs-on: ubuntu-24.04',
+        '    timeout-minutes: 10',
+        `    steps: [{ uses: "${CHECKOUT_PIN}", with: { persist-credentials: false } }, { run: npm run typecheck }]`,
+      );
+      gateNeeds.unshift('lint', 'typecheck');
+    }
+    wfLines.push(
+      '  api-tests:',
+      '    runs-on: ubuntu-24.04',
+      '    timeout-minutes: 15',
+      `    steps: [{ uses: "${CHECKOUT_PIN}", with: { persist-credentials: false } }, { run: npm run test:api }]`,
+      '  e2e-playwright:',
+      '    runs-on: ubuntu-24.04',
+      '    timeout-minutes: 25',
+      `    steps: [{ uses: "${CHECKOUT_PIN}", with: { persist-credentials: false } }, { run: npx playwright test }]`,
+      '  ci-gate:',
+      '    name: CI Gate',
+      '    runs-on: ubuntu-slim',
+      '    timeout-minutes: 3',
+      '    if: always()',
+      `    needs: [${gateNeeds.join(', ')}]`,
+      '    steps:',
+      '      - env:',
+      '          NEEDS_JSON: ${{ toJSON(needs) }}',
+      '        run: test -n "$NEEDS_JSON"',
+      '',
+    );
+    const wfPath = path.join(tmp, '.github', 'workflows', 'ci.yml');
+    fs.mkdirSync(path.dirname(wfPath), { recursive: true });
+    fs.writeFileSync(wfPath, wfLines.join('\n'), 'utf8');
+
+    const runs = [];
+    for (let r = 1; r <= 5; r += 1) {
+      const jobs = [];
+      if (includeShortRounded) {
+        jobs.push(
+          {
+            id: r * 10 + 1, name: 'lint', run_attempt: 1, conclusion: 'success', labels: ['ubuntu-24.04'],
+            created_at: '2026-12-01T10:00:00Z', started_at: '2026-12-01T10:00:00Z', completed_at: '2026-12-01T10:01:05Z',
+            steps: [
+              { name: 'Setup', conclusion: 'success', started_at: '2026-12-01T10:00:00Z', completed_at: '2026-12-01T10:00:20Z' },
+              { name: 'Lint', conclusion: 'success', started_at: '2026-12-01T10:00:20Z', completed_at: '2026-12-01T10:01:05Z' },
+            ],
+          },
+          {
+            id: r * 10 + 2, name: 'typecheck', run_attempt: 1, conclusion: 'success', labels: ['ubuntu-24.04'],
+            created_at: '2026-12-01T10:00:00Z', started_at: '2026-12-01T10:00:00Z', completed_at: '2026-12-01T10:01:08Z',
+            steps: [
+              { name: 'Setup', conclusion: 'success', started_at: '2026-12-01T10:00:00Z', completed_at: '2026-12-01T10:00:20Z' },
+              { name: 'Typecheck', conclusion: 'success', started_at: '2026-12-01T10:00:20Z', completed_at: '2026-12-01T10:01:08Z' },
+            ],
+          },
+        );
+      }
+      jobs.push(
+        {
+          id: r * 10 + 3, name: 'api-tests', run_attempt: 1, conclusion: 'success', labels: ['ubuntu-24.04'],
+          created_at: '2026-12-01T10:00:00Z', started_at: '2026-12-01T10:00:00Z', completed_at: '2026-12-01T10:03:00Z',
+          steps: [
+            { name: 'Setup', conclusion: 'success', started_at: '2026-12-01T10:00:00Z', completed_at: '2026-12-01T10:00:30Z' },
+            { name: 'API', conclusion: 'success', started_at: '2026-12-01T10:00:30Z', completed_at: '2026-12-01T10:03:00Z' },
+          ],
+        },
+        {
+          id: r * 10 + 4, name: 'e2e-playwright', run_attempt: flakyE2e && r === 1 ? 2 : 1, conclusion: 'success', labels: ['ubuntu-24.04'],
+          created_at: '2026-12-01T10:00:00Z', started_at: '2026-12-01T10:00:00Z', completed_at: '2026-12-01T10:05:30Z',
+          steps: [
+            { name: 'Setup', conclusion: 'success', started_at: '2026-12-01T10:00:00Z', completed_at: '2026-12-01T10:00:30Z' },
+            { name: 'E2E', conclusion: 'success', started_at: '2026-12-01T10:00:30Z', completed_at: '2026-12-01T10:05:30Z' },
+          ],
+        },
+        {
+          id: r * 10 + 5, name: 'CI Gate', run_attempt: 1, conclusion: 'success', labels: ['ubuntu-slim'],
+          created_at: '2026-12-01T10:05:30Z', started_at: '2026-12-01T10:05:30Z', completed_at: '2026-12-01T10:05:40Z',
+          steps: [],
+        },
+      );
+      if (flakyE2e && r === 1) {
+        jobs.push({
+          id: 999, name: 'e2e-playwright', run_attempt: 1, conclusion: 'failure', labels: ['ubuntu-24.04'],
+          created_at: '2026-12-01T09:50:00Z', started_at: '2026-12-01T09:50:00Z', completed_at: '2026-12-01T09:55:30Z',
+          steps: [],
+        });
+      }
+      runs.push({
+        id: 100 + r, name: 'PR CI', workflow: 'ci.yml', event: 'pull_request', conclusion: 'success',
+        run_attempt: flakyE2e && r === 1 ? 2 : 1,
+        created_at: '2026-12-01T10:00:00Z', run_started_at: '2026-12-01T10:00:00Z', updated_at: '2026-12-01T10:05:40Z',
+        jobs,
+      });
+    }
+    const trace = { schema_version: 1, platform: 'gha', billing_model: 'whole-minute-ceil', runs };
+    return trace;
+  }
+
+  it('evaluateDagSchedule computes exact slackSec, criticalPathJobs, and soloCeilingSec (sigma)', () => {
+    const nodes = new Map([
+      ['api', { id: 'api', preds: [], durationSec: 180 }],
+      ['e2e', { id: 'e2e', preds: [], durationSec: 330 }],
+      ['gate', { id: 'gate', preds: ['api', 'e2e'], durationSec: 10 }],
+    ]);
+    const sched = planner.evaluateDagSchedule(nodes, new Set(['api', 'e2e', 'gate']));
+    assert.equal(sched.mergeBlockingWallSec, 340);
+    assert.deepEqual(sched.criticalPathJobs, ['e2e', 'gate']);
+    assert.equal(sched.jobs.api.slackSec, 150);
+    assert.equal(sched.jobs.api.soloCeilingSec, 0);
+    assert.equal(sched.jobs.e2e.slackSec, 0);
+    assert.equal(sched.jobs.e2e.soloCeilingSec, 150, 'sigma is bounded by sibling 180s branch (330 - 180 = 150s)');
+  });
+
+  it('simulateDagDelta proves high-slack sharding yields 0s PR wall gain while increasing billed cost', () => {
+    const wfModel = {
+      file: '.github/workflows/ci.yml',
+      platform: 'gha',
+      billingModel: 'whole-minute-ceil',
+      blockingJobIds: new Set(['api', 'e2e', 'gate']),
+      jobs: new Map([
+        ['api', { id: 'api', needsIds: [], durationSec: 180, matrixFanout: 1, rateUsdPerMin: 0.006 }],
+        ['e2e', { id: 'e2e', needsIds: [], durationSec: 330, matrixFanout: 1, rateUsdPerMin: 0.006 }],
+        ['gate', { id: 'gate', needsIds: ['api', 'e2e'], durationSec: 10, matrixFanout: 1, rateUsdPerMin: 0.002 }],
+      ]),
+    };
+    const sim = planner.simulateDagDelta(
+      wfModel,
+      { kind: 'duration', jobId: 'api', newDurationSec: 68, shardDurationsSec: [68, 68, 68, 68] },
+      { runsPerMonth: 200 },
+    );
+    assert.equal(sim.merge_blocking_wall_delta_sec, 0, '150s slack absorbs local api speedup');
+    assert.equal(sim.billed_min_per_run_delta, 5, '4x 68s = 8m vs 3m baseline = +5m/run');
+    assert.ok(sim.monthly_billed_usd_delta > 0);
+  });
+
+  it('planRepo rejects HIGH_SLACK_SHARDING_TRAP, recommends slack-shadow CONSOLIDATE, and picks k* <= bottleneck shift', () => {
+    withTempDir((tmp) => {
+      const trace = buildCausalFixture(tmp, { flakyE2e: false, includeShortRounded: true });
+      const plan = planner.planRepo({ root: tmp, trace, requiredChecks: 'CI Gate', maxShards: 8 });
+      assert.equal(plan.schema_version, 2);
+
+      const trap = plan.rejected_candidates.find((c) => c.reason_code === 'HIGH_SLACK_SHARDING_TRAP');
+      assert.ok(trap, `expected HIGH_SLACK_SHARDING_TRAP in ${JSON.stringify(plan.rejected_candidates)}`);
+      assert.match(trap.target_job, /api-tests/);
+      assert.equal(trap.causal_merge_blocking_wall_delta_sec, 0);
+      assert.ok(trap.monthly_billed_usd_delta > 0);
+
+      const cons = plan.interventions.find((i) => i.rule_tags?.includes('CONSOLIDATE'));
+      assert.ok(cons, `expected CONSOLIDATE intervention in ${JSON.stringify(plan.interventions)}`);
+      assert.equal(cons.expected_delta.merge_blocking_wall_sec, 0);
+      assert.ok(cons.expected_delta.monthly_billed_min < 0);
+
+      const shard = plan.interventions.find((i) => i.id.startsWith('INT-SHARD-'));
+      assert.ok(shard, `expected INT-SHARD for e2e-playwright in ${JSON.stringify(plan.interventions)}`);
+      assert.equal(shard.verdict, 'APPLY');
+      assert.equal(shard.solo_ceiling_sec, 150);
+      assert.ok(shard.optimal_shards >= 2 && shard.optimal_shards < 8, `expected k* < 8 bottleneck shift, got ${shard.optimal_shards}`);
+    });
+  });
+
+  it('planRepo enforces [flaky] gate: emits INT-FLAKE SPRT and marks INT-SHARD as BLOCKED_BY_FLAKE', () => {
+    withTempDir((tmp) => {
+      const trace = buildCausalFixture(tmp, { flakyE2e: true, includeShortRounded: false });
+      const plan = planner.planRepo({ root: tmp, trace, requiredChecks: 'CI Gate' });
+      assert.ok(plan.repo_state.flags.includes('flaky'), `expected "flaky" flag in ${JSON.stringify(plan.repo_state.flags)}`);
+
+      const flakeInt = plan.interventions.find((i) => i.id.startsWith('INT-FLAKE-'));
+      const shardInt = plan.interventions.find((i) => i.id.startsWith('INT-SHARD-'));
+      assert.ok(flakeInt, 'expected INT-FLAKE intervention');
+      assert.ok(shardInt, 'expected INT-SHARD intervention');
+      assert.equal(shardInt.verdict, 'BLOCKED_BY_FLAKE');
+      assert.ok(shardInt.depends_on.includes(flakeInt.id));
+    });
+  });
+
+  it('diagnoseRepo, formatPlanCompact, and formatPlanMd emit valid v2 diagnostic and markdown payloads', () => {
+    withTempDir((tmp) => {
+      const trace = buildCausalFixture(tmp, { flakyE2e: false, includeShortRounded: true });
+      const diag = planner.diagnoseRepo({ root: tmp, trace, requiredChecks: 'CI Gate' });
+      assert.equal(diag.schema_version, 2);
+      assert.equal(diag.command, 'diagnose');
+      assert.equal(diag.baseline_spine.merge_blocking_wall_sec, 340);
+
+      const plan = planner.planRepo({ root: tmp, trace, requiredChecks: 'CI Gate' });
+      const compact = planner.formatPlanCompact(plan).trim();
+      assert.ok(!compact.includes('\n'));
+      const parsedCompact = JSON.parse(compact);
+      assert.ok(parsedCompact && typeof parsedCompact === 'object');
+
+      const md = planner.formatPlanMd(plan);
+      assert.match(md, /##/);
+      assert.match(md, /HIGH_SLACK_SHARDING_TRAP|Rejected|Slack/i);
+    });
+  });
+
+  it('loadReferenceSliceCatalog parses all 8 references/*.md files with exact 1-based H2 line bounds', () => {
+    const catalog = slicesMod.loadReferenceSliceCatalog({ noCache: true });
+    assert.equal(catalog.by_file.size, 8, 'expected all 8 references/*.md files indexed');
+    assert.ok(catalog.total_slices >= 24);
+    for (const [relFile, fileSlices] of catalog.by_file.entries()) {
+      const abs = path.join(ROOT, 'skills', 'ci-craft', relFile);
+      const totalLines = fs.readFileSync(abs, 'utf8').split('\n').length;
+      let prevEnd = 0;
+      for (const s of fileSlices) {
+        assert.ok(s.start_line >= 1 && s.start_line > prevEnd, `${s.slice_id} invalid start_line ${s.start_line}`);
+        assert.ok(s.end_line >= s.start_line && s.end_line <= totalLines, `${s.slice_id} end_line ${s.end_line} > ${totalLines}`);
+        assert.ok(s.est_tokens >= 1);
+        prevEnd = s.end_line;
+      }
+    }
+  });
+
+  it('parseMarkdownH2Slices ignores ## inside fenced code blocks and selectContextSlices respects tokenBudget & maxSlices', () => {
+    const syntheticMd = [
+      '# Title',
+      '## First Section',
+      '```bash',
+      '## Not A Heading Inside Fence',
+      '```',
+      'Body line',
+      '## Second Section',
+      'More text',
+      '',
+    ].join('\n');
+    const parsed = slicesMod.parseMarkdownH2Slices('references/demo.md', syntheticMd, 'DM');
+    assert.equal(parsed.length, 2);
+    assert.equal(parsed[0].heading, 'First Section');
+    assert.equal(parsed[0].start_line, 2);
+    assert.equal(parsed[0].end_line, 6);
+    assert.equal(parsed[1].heading, 'Second Section');
+    assert.equal(parsed[1].start_line, 7);
+
+    const sel = slicesMod.selectContextSlices({
+      ruleIds: ['GHA-TAINT-NEEDS-OUTPUT', 'GHA-UNPINNED-ACTION', 'GL-NO-NEEDS-DAG'],
+      tags: ['SHARD', 'FLAKE'],
+      tokenBudget: 550,
+      maxSlices: 2,
+    });
+    assert.ok(sel.length >= 1 && sel.length <= 2);
+    for (const s of sel) {
+      assert.ok(s.start_line >= 1 && s.end_line >= s.start_line);
+    }
+  });
+});
+
+describe('v2.0.0 lib/orchestrator.mjs complexity gate & Bernstein-disjoint wave tests', async () => {
+  const orch = await import(pathToFileURL(path.join(SCRIPTS_DIR, 'lib', 'orchestrator.mjs')).href);
+
+  it('triggers SINGLE_AGENT gate when touched_files <= 2 (topology T1 & synthetic 2-file plan)', () => {
+    const t1Dir = path.join(__dirname, 'fixtures', 'topologies', 'T1');
+    const t1Res = orch.orchestrateRepo({ root: t1Dir, maxWorkers: 4 });
+    assert.equal(t1Res.schema_version, 2);
+    assert.equal(t1Res.dispatch_mode, 'SINGLE_AGENT');
+    assert.equal(t1Res.mode, 'single-agent');
+    assert.ok(t1Res.schedule_metrics.touched_files <= 2);
+    assert.ok(Array.isArray(t1Res.checklist) && t1Res.checklist.length >= 1);
+    assert.equal(t1Res.verifier_gate.role, 'verifier_gate');
+  });
+
+  it('triggers SINGLE_AGENT gate when >= 3 files have serial dependency chain yielding < 1.5x wave speedup', () => {
+    withTempDir((tmp) => {
+      fs.writeFileSync(path.join(tmp, 'package.json'), '{"name":"serial-demo"}\n', 'utf8');
+      const serialPlan = {
+        interventions: [
+          { id: 'S1', title: 'Step 1', owns_files: ['.github/actions/a/action.yml'], effort: 2.0 },
+          { id: 'S2', title: 'Step 2', owns_files: ['.github/workflows/b.yml'], depends_on: ['S1'], effort: 2.0 },
+          { id: 'S3', title: 'Step 3', owns_files: ['.github/workflows/c.yml'], depends_on: ['S2'], effort: 2.0 },
+        ],
+      };
+      const res = orch.orchestrateRepo({ root: tmp, plan: serialPlan, minSpeedup: 1.5 });
+      assert.equal(res.schedule_metrics.touched_files, 3);
+      assert.equal(res.schedule_metrics.speedup_factor, 1);
+      assert.equal(res.dispatch_mode, 'SINGLE_AGENT');
+      assert.match(res.gate_reason, /<\s*1\.5x/);
+    });
+  });
+
+  it('compiles T2..T5 multi-file topologies into PARALLEL_WAVE_SWARM with 0 WW collisions and 0 RW races', () => {
+    const topoRoot = path.join(__dirname, 'fixtures', 'topologies');
+    for (const id of ['T2', 'T3', 'T4', 'T5']) {
+      const dir = path.join(topoRoot, id);
+      const res = orch.orchestrateRepo({ root: dir, maxWorkers: 4 });
+      assert.equal(res.dispatch_mode, 'PARALLEL_WAVE_SWARM', `${id} expected PARALLEL_WAVE_SWARM`);
+      assert.equal(res.invariants_verified.write_disjoint_per_wave, true, `${id} write_disjoint_per_wave`);
+      assert.equal(res.invariants_verified.read_write_race_free_per_wave, true, `${id} read_write_race_free_per_wave`);
+      assert.equal(res.invariants_verified.wave_collisions, 0, `${id} wave_collisions`);
+      assert.equal(res.invariants_verified.wave_rw_races, 0, `${id} wave_rw_races`);
+      assert.ok(res.schedule_metrics.speedup_factor >= 1.5, `${id} speedup ${res.schedule_metrics.speedup_factor} < 1.5`);
+
+      const workerWaves = res.waves.filter((w) => w.packets.some((p) => p.role === 'worker'));
+      for (const w of workerWaves) {
+        const pkts = w.packets.filter((p) => p.role === 'worker');
+        assert.ok(pkts.length <= 4, `${id} wave ${w.wave} exceeded maxWorkers=4`);
+        for (let i = 0; i < pkts.length; i += 1) {
+          assert.ok(pkts[i].context_slices.length >= 1 && pkts[i].context_slices.length <= 2);
+          const ownsA = new Set(pkts[i].owns_files);
+          const roA = new Set(pkts[i].read_only_deps);
+          for (let j = i + 1; j < pkts.length; j += 1) {
+            const ownsB = new Set(pkts[j].owns_files);
+            const roB = new Set(pkts[j].read_only_deps);
+            assert.equal([...ownsA].some((f) => ownsB.has(f)), false, `${id} WW collision in wave ${w.wave}`);
+            assert.equal(
+              [...ownsA].some((f) => roB.has(f)) || [...ownsB].some((f) => roA.has(f)),
+              false,
+              `${id} RW hazard in wave ${w.wave}`,
+            );
+          }
+        }
+      }
+    }
+  });
+
+  it('orders shared composite action writer wave strictly before caller workflow reader waves', () => {
+    withTempDir((tmp) => {
+      const files = {
+        'package.json': '{"name":"wave-order"}\n',
+        '.github/actions/setup/action.yml': 'name: S\nruns:\n  using: composite\n  steps:\n    - shell: bash\n      run: echo "${{ inputs.x }}"\n',
+        '.github/workflows/w1.yml': 'name: W1\non: [pull_request]\njobs:\n  a:\n    runs-on: ubuntu-24.04\n    steps:\n      - uses: ./.github/actions/setup\n',
+        '.github/workflows/w2.yml': 'name: W2\non: [pull_request]\njobs:\n  b:\n    runs-on: ubuntu-24.04\n    steps:\n      - uses: ./.github/actions/setup\n',
+        '.github/workflows/w3.yml': 'name: W3\non: [pull_request]\njobs:\n  c:\n    runs-on: ubuntu-24.04\n    steps:\n      - uses: ./.github/actions/setup\n',
+      };
+      for (const [rel, txt] of Object.entries(files)) {
+        const abs = path.join(tmp, rel);
+        fs.mkdirSync(path.dirname(abs), { recursive: true });
+        fs.writeFileSync(abs, txt, 'utf8');
+      }
+      const res = orch.orchestrateRepo({ root: tmp, maxWorkers: 4 });
+      assert.equal(res.dispatch_mode, 'PARALLEL_WAVE_SWARM');
+      const actionPkt = res.packets.find((p) => p.owns_files.includes('.github/actions/setup/action.yml'));
+      const wfPkts = res.packets.filter((p) => p.role === 'worker' && p.owns_files.some((f) => f.startsWith('.github/workflows/')));
+      assert.ok(actionPkt && wfPkts.length === 3);
+      for (const wp of wfPkts) {
+        assert.ok(wp.read_only_deps.includes('.github/actions/setup/action.yml'));
+        assert.ok(actionPkt.wave < wp.wave, `expected writer wave ${actionPkt.wave} < reader wave ${wp.wave}`);
+      }
+      assert.match(orch.formatOrchestrateMd(res), /Bernstein-Disjoint Execution Waves/);
+      assert.equal(JSON.parse(orch.formatOrchestrateCompact(res)).command, 'orchestrate');
+    });
+  });
+});
+
+describe('v2.0.0 lib/verifier.mjs & ci-craft.mjs snapshot, 7-guard verify & unified CLI tests', async () => {
+  const verifier = await import(pathToFileURL(path.join(SCRIPTS_DIR, 'lib', 'verifier.mjs')).href);
+  const unified = await import(pathToFileURL(path.join(SCRIPTS_DIR, 'ci-craft.mjs')).href);
+
+  function makeDualSink(onChunk) {
+    const fn = (chunk) => { onChunk(String(chunk)); };
+    fn.write = fn;
+    return fn;
+  }
+
+  async function runUnifiedInProcess(argv) {
+    let stdout = '';
+    let stderr = '';
+    const status = await unified.runCiCraftCli(argv, {
+      stdout: makeDualSink((s) => { stdout += s; }),
+      stderr: makeDualSink((s) => { stderr += s; }),
+    });
+    return { status, stdout, stderr };
+  }
+
+  it('createSnapshot captures deterministic working-tree and pure-JS git HEAD snapshots', () => {
+    withTempDir((tmp) => {
+      const wf = path.join(tmp, '.github', 'workflows', 'ci.yml');
+      fs.mkdirSync(path.dirname(wf), { recursive: true });
+      fs.writeFileSync(path.join(tmp, 'package.json'), '{"name":"snap-test"}\n', 'utf8');
+      fs.writeFileSync(wf, 'name: CI\non: [push]\npermissions: { contents: read }\nconcurrency: { group: g, cancel-in-progress: true }\njobs:\n  t:\n    runs-on: ubuntu-24.04\n    timeout-minutes: 5\n    steps: [{ run: echo ok }]\n', 'utf8');
+      execFileSync('git', ['init', '-b', 'main'], { cwd: tmp, stdio: 'pipe', shell: false });
+      execFileSync('git', ['config', 'user.email', 'snap@ci-craft.invalid'], { cwd: tmp, stdio: 'pipe', shell: false });
+      execFileSync('git', ['config', 'user.name', 'Snap'], { cwd: tmp, stdio: 'pipe', shell: false });
+      execFileSync('git', ['add', '.'], { cwd: tmp, stdio: 'pipe', shell: false });
+      execFileSync('git', ['commit', '-m', 'init'], { cwd: tmp, stdio: 'pipe', shell: false });
+
+      const outFile = path.join(tmp, 'before.snapshot.json');
+      const gitSnap = verifier.createSnapshot({ root: tmp, gitRef: 'HEAD', out: outFile });
+      assert.equal(gitSnap.schema_version, 2);
+      assert.equal(gitSnap.kind, 'ci-craft-snapshot');
+      assert.equal(gitSnap.source, 'git:HEAD');
+      assert.ok(fs.existsSync(outFile));
+      assert.ok(gitSnap.file_hashes['.github/workflows/ci.yml']);
+
+      const ver = verifier.verifyDiff({ before: outFile, after: tmp });
+      assert.equal(ver.verdict, 'PASS');
+      assert.equal(ver.exit_code, 0);
+    });
+  });
+
+  it('enforces scope_guard: rejects edits outside owns_files or mutations to read_only_deps', () => {
+    withTempDir((tmp) => {
+      const beforeDir = path.join(tmp, 'before');
+      const afterDir = path.join(tmp, 'after');
+      for (const d of [beforeDir, afterDir]) {
+        fs.mkdirSync(path.join(d, '.github', 'workflows'), { recursive: true });
+        fs.writeFileSync(path.join(d, '.github', 'workflows', 'a.yml'), 'name: A\non: [push]\npermissions: { contents: read }\nconcurrency: { group: a, cancel-in-progress: true }\njobs:\n  j:\n    runs-on: ubuntu-24.04\n    timeout-minutes: 5\n    steps: [{ run: echo a }]\n', 'utf8');
+        fs.writeFileSync(path.join(d, '.github', 'workflows', 'b.yml'), 'name: B\non: [push]\npermissions: { contents: read }\nconcurrency: { group: b, cancel-in-progress: true }\njobs:\n  j:\n    runs-on: ubuntu-24.04\n    timeout-minutes: 5\n    steps: [{ run: echo b }]\n', 'utf8');
+      }
+      fs.writeFileSync(path.join(afterDir, '.github', 'workflows', 'b.yml'), 'name: B2\non: [push]\npermissions: { contents: read }\nconcurrency: { group: b, cancel-in-progress: true }\njobs:\n  j:\n    runs-on: ubuntu-24.04\n    timeout-minutes: 5\n    steps: [{ run: echo mutated }]\n', 'utf8');
+
+      const res = verifier.verifyDiff({
+        before: beforeDir,
+        after: afterDir,
+        ownsFiles: '.github/workflows/a.yml',
+        readOnlyDeps: '.github/workflows/b.yml',
+      });
+      assert.equal(res.verdict, 'FAIL');
+      assert.equal(res.exit_code, 2);
+      assert.ok(res.failed_guards.includes('scope_guard'));
+    });
+  });
+
+  for (const bdId of ['BD1', 'BD2', 'BD3', 'BD4', 'BD5', 'BD6', 'BD7', 'BD8']) {
+    it(`catches adversarial bad diff ${bdId} with verdict FAIL and exit_code 2`, async () => {
+      const dir = path.join(__dirname, 'fixtures', 'bad-diffs', bdId);
+      const spec = JSON.parse(fs.readFileSync(path.join(dir, 'expected.json'), 'utf8'));
+      const claimsPath = path.join(dir, 'claims.json');
+      const reportPath = path.join(dir, 'report.md');
+      const res = await verifier.verifyDiffAsync({
+        before: path.join(dir, 'before'),
+        after: path.join(dir, 'after'),
+        requiredChecks: spec.required_checks ?? null,
+        claims: spec.has_claims && fs.existsSync(claimsPath) ? claimsPath : null,
+        report: spec.has_claims && fs.existsSync(reportPath) ? reportPath : null,
+      });
+      assert.equal(res.verdict, 'FAIL', `${bdId} (${spec.description}) was not rejected`);
+      assert.equal(res.exit_code, 2);
+      assert.ok(res.failed_guards.length >= 1, `${bdId}: expected >= 1 failed guard`);
+      assert.ok(
+        res.violated_invariants.includes(spec.invariant_id),
+        `${bdId}: expected invariant "${spec.invariant_id}" in ${JSON.stringify(res.violated_invariants)}`,
+      );
+      if (bdId === 'BD8') {
+        assert.ok(res.failed_guards.includes('claims_verified'));
+      }
+    });
+  }
+
+  for (const vdId of ['VD1', 'VD2', 'VD3']) {
+    it(`passes valid diff ${vdId} (including 2-step check rename bridge & honest claims) with 0 false rejects`, async () => {
+      const dir = path.join(__dirname, 'fixtures', 'bad-diffs', vdId);
+      const spec = JSON.parse(fs.readFileSync(path.join(dir, 'expected.json'), 'utf8'));
+      const claimsPath = path.join(dir, 'claims.json');
+      const reportPath = path.join(dir, 'report.md');
+      const res = await verifier.verifyDiffAsync({
+        before: path.join(dir, 'before'),
+        after: path.join(dir, 'after'),
+        requiredChecks: spec.required_checks ?? null,
+        claims: spec.has_claims && fs.existsSync(claimsPath) ? claimsPath : null,
+        report: spec.has_claims && fs.existsSync(reportPath) ? reportPath : null,
+      });
+      assert.equal(res.verdict, 'PASS', `${vdId} false reject: ${JSON.stringify(res.violations)}`);
+      assert.equal(res.exit_code, 0);
+      assert.deepEqual(res.failed_guards, []);
+    });
+  }
+
+  it('routes --version, --help, help <subcommand>, and rejects empty/unknown subcommands with exit 1', async () => {
+    const ver = await runUnifiedInProcess(['--version']);
+    assert.equal(ver.status, 0);
+    assert.equal(ver.stdout.trim(), '2.0.0');
+
+    const help = await runUnifiedInProcess(['--help']);
+    assert.equal(help.status, 0);
+    assert.match(help.stdout, /Primary v2 Closed-Loop Commands/);
+
+    const subHelp = await runUnifiedInProcess(['help', 'verify']);
+    assert.equal(subHelp.status, 0);
+    assert.match(subHelp.stdout, /ci-craft\.mjs verify/);
+
+    const empty = await runUnifiedInProcess([]);
+    assert.equal(empty.status, 1);
+
+    const unknown = await runUnifiedInProcess(['no-such-subcommand']);
+    assert.equal(unknown.status, 1);
+    assert.match(unknown.stderr, /Unknown subcommand/);
+  });
+
+  it('routes plan, diagnose, orchestrate, snapshot, verify, audit, profile, tests & calc in-process via runCiCraftCli', async () => {
+    const ctrlDir = path.join(__dirname, 'fixtures', 'torture', 'CTRL01');
+    const traceFile = path.join(TRACES_DIR, 'r1-parallel-dag.json');
+    const junitFile = path.join(REPORTS_DIR, 'sample-junit.xml');
+
+    const rPlan = await runUnifiedInProcess(['plan', '--root', ctrlDir, '--format', 'compact']);
+    assert.equal(rPlan.status, 0, rPlan.stderr);
+    assert.ok(JSON.parse(rPlan.stdout));
+
+    const rDiag = await runUnifiedInProcess(['diagnose', '--root', ctrlDir, '--format', 'json']);
+    assert.equal(rDiag.status, 0, rDiag.stderr);
+    assert.equal(JSON.parse(rDiag.stdout).command, 'diagnose');
+
+    const rOrch = await runUnifiedInProcess(['orchestrate', '--root', path.join(__dirname, 'fixtures', 'topologies', 'T1'), '--format', 'compact']);
+    assert.equal(rOrch.status, 0, rOrch.stderr);
+    assert.equal(JSON.parse(rOrch.stdout).dispatch_mode, 'SINGLE_AGENT');
+
+    await withTempDir(async (tmp) => {
+      const snapOut = path.join(tmp, 'snap.json');
+      const rSnap = await runUnifiedInProcess(['snapshot', '--root', ctrlDir, '--out', snapOut, '--format', 'compact']);
+      assert.equal(rSnap.status, 0, rSnap.stderr);
+      assert.equal(JSON.parse(rSnap.stdout).command, 'snapshot');
+
+      const rVer = await runUnifiedInProcess(['verify', '--before', snapOut, '--after', ctrlDir, '--format', 'compact']);
+      assert.equal(rVer.status, 0, rVer.stderr);
+      assert.equal(JSON.parse(rVer.stdout).verdict, 'PASS');
+
+      const sarifOut = path.join(tmp, 'out.sarif');
+      const rAud = await runUnifiedInProcess(['audit', '--root', ctrlDir, '--sarif-file', sarifOut, '--format', 'compact']);
+      assert.equal(rAud.status, 0, rAud.stderr);
+      assert.equal(JSON.parse(fs.readFileSync(sarifOut, 'utf8')).version, '2.1.0');
+    });
+
+    const rProf = await runUnifiedInProcess(['profile', '--input', traceFile]);
+    assert.equal(rProf.status, 0, rProf.stderr);
+    assert.equal(JSON.parse(rProf.stdout).critical_path_sec.p50, 360);
+
+    const rTests = await runUnifiedInProcess(['tests', '--input', junitFile]);
+    assert.equal(rTests.status, 0, rTests.stderr);
+    assert.ok(JSON.parse(rTests.stdout).summary.total_tests >= 8);
+
+    const rCalc = await runUnifiedInProcess(['calc', 'cache', '--size-mb', '180', '--cold-sec', '30', '--extract-sec', '3', '--compress-sec', '4', '--relink-sec', '3']);
+    assert.equal(rCalc.status, 0, rCalc.stderr);
+    assert.equal(JSON.parse(rCalc.stdout).recommendation, 'CACHE');
   });
 });

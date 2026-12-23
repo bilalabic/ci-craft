@@ -1,0 +1,14 @@
+# Synthetic eval fixture (task-12: shared composite setup action).
+name: 'Setup Monorepo Workspace'
+description: 'Installs Node 24 and frozen pnpm dependencies.'
+
+runs:
+  using: 'composite'
+  steps:
+    - uses: pnpm/action-setup@v6
+    - uses: actions/setup-node@v7
+      with:
+        node-version: '24'
+        cache: 'pnpm'
+    - shell: bash
+      run: pnpm install --frozen-lockfile

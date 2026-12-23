@@ -32,8 +32,10 @@ const SHA40_RE = /^[0-9a-f]{40}$/i;
 const DOCKER_PIN_RE = /^docker:\/\/[^\s@]+@sha256:[0-9a-f]{64}$/i;
 const ACTION_SHA_RE = /^([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)(?:\/[^\s@]+)?@([0-9a-f]{40})$/i;
 
-// v1.2.0 per-file hard budgets (lines + conservative YAML/table tokens B/2.8).
-// Keeps all 9 Markdown caps identical to v1.1.0; script line caps have ~10-15% headroom.
+// v2.0.0 per-file hard budgets (lines + conservative YAML/table tokens B/2.8).
+// Keeps all 9 Markdown caps + assets/baseline.json identical to v1.1.0/v1.2.0; registers all 22 .mjs files.
+const SKILL_BUNDLE_MAX_BYTES = 850_000;
+
 const SKILL_BUDGETS = [
   { file: 'SKILL.md', maxLines: 250, maxConsTok: 3300 },
   { file: 'assets/baseline.json', maxLines: 220, maxConsTok: null },
@@ -45,12 +47,28 @@ const SKILL_BUDGETS = [
   { file: 'references/stack-tier2.md', maxLines: 130, maxConsTok: 1650 },
   { file: 'references/mobile-ci.md', maxLines: 100, maxConsTok: 1150 },
   { file: 'references/metrics-and-reporting.md', maxLines: 125, maxConsTok: 1550 },
-  { file: 'scripts/lib/stats.mjs', maxLines: 260, maxConsTok: null },
-  { file: 'scripts/lib/baseline.mjs', maxLines: 140, maxConsTok: null },
-  { file: 'scripts/audit-ci.mjs', maxLines: 820, maxConsTok: null },
-  { file: 'scripts/profile-ci.mjs', maxLines: 640, maxConsTok: null },
-  { file: 'scripts/calc-breakeven.mjs', maxLines: 500, maxConsTok: null },
-  { file: 'scripts/analyze-tests.mjs', maxLines: 470, maxConsTok: null },
+  { file: 'scripts/ci-craft.mjs', maxLines: 230, maxConsTok: null },
+  { file: 'scripts/audit-ci.mjs', maxLines: 80, maxConsTok: null },
+  { file: 'scripts/profile-ci.mjs', maxLines: 80, maxConsTok: null },
+  { file: 'scripts/analyze-tests.mjs', maxLines: 80, maxConsTok: null },
+  { file: 'scripts/calc-breakeven.mjs', maxLines: 80, maxConsTok: null },
+  { file: 'scripts/lib/stats.mjs', maxLines: 300, maxConsTok: null },
+  { file: 'scripts/lib/baseline.mjs', maxLines: 280, maxConsTok: null },
+  { file: 'scripts/lib/yaml-lite.mjs', maxLines: 900, maxConsTok: null },
+  { file: 'scripts/lib/expr-gha.mjs', maxLines: 420, maxConsTok: null },
+  { file: 'scripts/lib/workspace.mjs', maxLines: 700, maxConsTok: null },
+  { file: 'scripts/lib/workflow-graph.mjs', maxLines: 2300, maxConsTok: null },
+  { file: 'scripts/lib/taint.mjs', maxLines: 1150, maxConsTok: null },
+  { file: 'scripts/lib/rules-gha.mjs', maxLines: 1850, maxConsTok: null },
+  { file: 'scripts/lib/rules-gitlab.mjs', maxLines: 540, maxConsTok: null },
+  { file: 'scripts/lib/audit-engine.mjs', maxLines: 1550, maxConsTok: null },
+  { file: 'scripts/lib/profiler.mjs', maxLines: 1450, maxConsTok: null },
+  { file: 'scripts/lib/test-parsers.mjs', maxLines: 1150, maxConsTok: null },
+  { file: 'scripts/lib/calculators.mjs', maxLines: 1350, maxConsTok: null },
+  { file: 'scripts/lib/slices.mjs', maxLines: 500, maxConsTok: null },
+  { file: 'scripts/lib/causal-planner.mjs', maxLines: 2450, maxConsTok: null },
+  { file: 'scripts/lib/orchestrator.mjs', maxLines: 1100, maxConsTok: null },
+  { file: 'scripts/lib/verifier.mjs', maxLines: 2450, maxConsTok: null },
 ];
 
 // Live-verified 40-char commit SHAs strictly bound to owner/repo (lowercase key).
@@ -77,6 +95,8 @@ const EXPECTED_EVAL_NAMES = [
   'offline-honesty-gate',
   'ai-agent-prompt-injection',
   'cooldown-unit-and-native-tools',
+  'cross-job-taint-and-dag-gate',
+  'slack-trap-and-workgraph-verify',
 ];
 
 const PERMISSIVE_LICENSES = new Set([
@@ -977,7 +997,7 @@ function checkEncodingAndLf(rep) {
 }
 
 function checkBudgets(rep) {
-  rep.start(5, 'Line & dual token-budget gate (v1.2.0)');
+  rep.start(5, 'Line & dual token-budget gate (v2.0.0)');
   const rows = [];
   for (const spec of SKILL_BUDGETS) {
     const abs = path.join(SKILL_DIR, spec.file);
@@ -1003,19 +1023,26 @@ function checkBudgets(rep) {
     rows.push({ file: spec.file, lines, bytes, proseTok, consTok, spec, ok });
   }
   let actualCount = 0;
+  let totalBundleBytes = 0;
   if (fs.existsSync(SKILL_DIR)) {
     const expected = new Set(SKILL_BUDGETS.map((b) => b.file));
     const { files } = walkFiles(SKILL_DIR);
     actualCount = files.length;
     for (const f of files) {
+      totalBundleBytes += fs.statSync(f).size;
       const rel = toPosix(path.relative(SKILL_DIR, f));
       if (!expected.has(rel)) {
-        rep.warn(`Unbudgeted extra file inside skills/${SKILL_NAME}/: ${rel}`);
+        rep.error(`Unbudgeted extra file inside skills/${SKILL_NAME}/: ${rel}`);
       }
     }
   }
+  if (totalBundleBytes > SKILL_BUNDLE_MAX_BYTES) {
+    rep.error(`Skill bundle byte cap exceeded: ${totalBundleBytes} > ${SKILL_BUNDLE_MAX_BYTES} bytes`);
+  }
   const present = rows.filter((r) => !r.missing).length;
-  rep.note(`${present}/${SKILL_BUDGETS.length} budgeted files present (${actualCount} total in skill tree)`);
+  rep.note(
+    `${present}/${SKILL_BUDGETS.length} budgeted files present (${actualCount} total in skill tree, ${totalBundleBytes}/${SKILL_BUNDLE_MAX_BYTES} B)`,
+  );
   return rows;
 }
 
@@ -1151,6 +1178,22 @@ function checkYamlBlocks(rep) {
     validateYamlString(relPosix(ciWorkflow), fs.readFileSync(ciWorkflow, 'utf8'));
   }
 
+  const rootAction = path.join(ROOT, 'action.yml');
+  if (!fs.existsSync(rootAction)) {
+    rep.error('Missing action.yml');
+  } else {
+    const actionRaw = fs.readFileSync(rootAction, 'utf8');
+    validateYamlString(relPosix(rootAction), actionRaw);
+    try {
+      const actionDoc = parseYaml(actionRaw, { uniqueKeys: true });
+      if (!actionDoc || typeof actionDoc !== 'object' || actionDoc?.runs?.using !== 'composite') {
+        rep.error(`action.yml runs.using must be "composite" (got ${JSON.stringify(actionDoc?.runs?.using)})`);
+      }
+    } catch {
+      // Syntax errors are already reported by validateYamlString.
+    }
+  }
+
   const wfDir = path.join(ROOT, '.github', 'workflows');
   if (fs.existsSync(wfDir)) {
     for (const entry of fs.readdirSync(wfDir)) {
@@ -1194,7 +1237,37 @@ function checkSecurityAndAntiHallucination(rep) {
       }
     }
 
-    if (rel.startsWith('docs/research/') || rel.startsWith('tests/fixtures/')) continue;
+    if (
+      rel.startsWith('docs/research/') ||
+      rel.startsWith('tests/fixtures/') ||
+      rel.startsWith('evals/fixtures/')
+    ) {
+      continue;
+    }
+
+    if (rel === 'action.yml') {
+      if (PIPE_TO_SHELL_RE.test(text)) {
+        rep.error(`${rel}: forbidden curl/wget pipe-to-shell command`);
+      }
+      try {
+        const actionDoc = parseYaml(text, { uniqueKeys: false });
+        const steps = actionDoc?.runs?.steps;
+        if (!Array.isArray(steps) || steps.length === 0) {
+          rep.error(`${rel}: runs.steps must be a non-empty array`);
+        } else {
+          for (let i = 0; i < steps.length; i += 1) {
+            const step = steps[i];
+            if (typeof step?.run === 'string' && step.run.includes('${{')) {
+              rep.error(
+                `${rel} (runs.steps[${i}].run): forbidden "\${{" expression interpolation in composite run script (pass inputs via env:)`,
+              );
+            }
+          }
+        }
+      } catch (err) {
+        rep.error(`${rel}: failed YAML security parse: ${err.message.split('\n')[0]}`);
+      }
+    }
 
     if (rel.startsWith(`skills/${SKILL_NAME}/`)) {
       if (text.includes('MODE="0666"')) {
@@ -1617,7 +1690,7 @@ async function checkBaselineAndEvalsSchema(rep) {
     }
   }
 
-  // 2) evals/triggers.json (40 prompts: 16 positive, 10 borderline, 14 negative; 20/20 balanced train/test)
+  // 2) evals/triggers.json (48 prompts: 20 positive, 12 borderline, 16 negative; 24/24 balanced train/test)
   const triggersPath = path.join(ROOT, 'evals', 'triggers.json');
   let triggerSummary = 'missing';
   if (!fs.existsSync(triggersPath)) {
@@ -1638,8 +1711,8 @@ async function checkBaselineAndEvalsSchema(rep) {
       if (!list) {
         rep.error('evals/triggers.json must contain a "prompts" array');
       } else {
-        if (list.length !== 40) {
-          rep.error(`evals/triggers.json must contain exactly 40 prompts (got ${list.length})`);
+        if (list.length !== 48) {
+          rep.error(`evals/triggers.json must contain exactly 48 prompts (got ${list.length})`);
         }
         const bucketCounts = { positive: 0, borderline: 0, negative: 0 };
         const splitCounts = { train: 0, test: 0 };
@@ -1679,26 +1752,26 @@ async function checkBaselineAndEvalsSchema(rep) {
             seenIds.add(item.id);
           }
         }
-        if (bucketCounts.positive !== 16 || bucketCounts.borderline !== 10 || bucketCounts.negative !== 14) {
+        if (bucketCounts.positive !== 20 || bucketCounts.borderline !== 12 || bucketCounts.negative !== 16) {
           rep.error(
-            `evals/triggers.json buckets must be 16 positive / 10 borderline / 14 negative (got ${bucketCounts.positive}/${bucketCounts.borderline}/${bucketCounts.negative})`,
+            `evals/triggers.json buckets must be 20 positive / 12 borderline / 16 negative (got ${bucketCounts.positive}/${bucketCounts.borderline}/${bucketCounts.negative})`,
           );
         }
-        if (splitCounts.train !== 20 || splitCounts.test !== 20) {
-          rep.error(`evals/triggers.json split must be 20 train / 20 test (50/50); got ${splitCounts.train}/${splitCounts.test}`);
+        if (splitCounts.train !== 24 || splitCounts.test !== 24) {
+          rep.error(`evals/triggers.json split must be 24 train / 24 test (50/50); got ${splitCounts.train}/${splitCounts.test}`);
         }
-        if (splitLabels.train.true !== 10 || splitLabels.train.false !== 10) {
-          rep.error(`evals/triggers.json train split must be balanced 10 true / 10 false (got ${splitLabels.train.true}/${splitLabels.train.false})`);
+        if (splitLabels.train.true !== 12 || splitLabels.train.false !== 12) {
+          rep.error(`evals/triggers.json train split must be balanced 12 true / 12 false (got ${splitLabels.train.true}/${splitLabels.train.false})`);
         }
-        if (splitLabels.test.true !== 10 || splitLabels.test.false !== 10) {
-          rep.error(`evals/triggers.json test split must be balanced 10 true / 10 false (got ${splitLabels.test.true}/${splitLabels.test.false})`);
+        if (splitLabels.test.true !== 12 || splitLabels.test.false !== 12) {
+          rep.error(`evals/triggers.json test split must be balanced 12 true / 12 false (got ${splitLabels.test.true}/${splitLabels.test.false})`);
         }
         triggerSummary = `${list.length} prompts (${bucketCounts.positive}+/${bucketCounts.borderline}~/${bucketCounts.negative}-, ${splitCounts.train}/${splitCounts.test} split)`;
       }
     }
   }
 
-  // 3) evals/evals.json (10 paired A/B tasks with concrete assertions, dual lanes & deterministic checks)
+  // 3) evals/evals.json (12 paired A/B tasks with concrete assertions, dual lanes & deterministic checks)
   const evalsPath = path.join(ROOT, 'evals', 'evals.json');
   let evalSummary = 'missing';
   if (!fs.existsSync(evalsPath)) {
@@ -1728,8 +1801,8 @@ async function checkBaselineAndEvalsSchema(rep) {
         if (!Array.isArray(e.evals)) {
           rep.error('evals/evals.json must contain an "evals" array');
         } else {
-          if (e.evals.length !== 10) {
-            rep.error(`evals/evals.json must contain exactly 10 tasks (got ${e.evals.length})`);
+          if (e.evals.length !== 12) {
+            rep.error(`evals/evals.json must contain exactly 12 tasks (got ${e.evals.length})`);
           }
           const foundNames = new Set();
           let totalAssertions = 0;

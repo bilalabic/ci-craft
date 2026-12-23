@@ -62,7 +62,14 @@ jobs:
         if: matrix.os != 'ubuntu-24.04' || matrix.node != '24'
         run: node tests/validate-skill.mjs --skip-gh
 
-      - name: Self-dogfood offline workflow audit
+      - name: Self-dogfood unified v2 workflow audit, causal plan, and diff verifier
+        run: |
+          set -euo pipefail
+          node skills/ci-craft/scripts/ci-craft.mjs audit --root . --fail-on-error
+          node skills/ci-craft/scripts/ci-craft.mjs plan --root . --format compact > /dev/null
+          node skills/ci-craft/scripts/ci-craft.mjs verify --before . --after . > /dev/null
+
+      - name: Self-dogfood backward-compatible offline workflow audit
         run: node skills/ci-craft/scripts/audit-ci.mjs --root . --mode audit --fail-on-error
 
       - name: Validate SARIF 2.1.0 audit output
@@ -80,6 +87,10 @@ jobs:
       - name: Run isolated fixture benchmarks (N=7 CI smoke; docs/benchmarks.md records --runs 11)
         if: matrix.os == 'ubuntu-24.04' && matrix.node == '24'
         run: node tests/benchmark-fixtures.mjs
+
+      - name: Run v2.0.0 torture & A/B counterfactual benchmarks
+        if: matrix.os == 'ubuntu-24.04' && matrix.node == '24'
+        run: node tests/torture-and-ab-bench.mjs --runs 3 --fail-on-kc
 
   workflow-lint:
     name: Workflow Lint

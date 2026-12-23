@@ -1,11 +1,14 @@
 {
   "name": "ci-craft",
+  "description": "Cross-agent CI/CD and automated testing engine with unified causal ROI planning, disjoint multi-agent work-graphs, cross-job taint/DAG analysis, and <100ms post-edit diff verification.",
   "interface": {
-    "displayName": "ci-craft"
+    "displayName": "ci-craft",
+    "shortDescription": "Unified causal CI/test planner, disjoint multi-agent work-graph compiler, cross-job taint/DAG auditor, and <100ms post-edit diff verifier."
   },
   "plugins": [
     {
       "name": "ci-craft",
+      "description": "Designs, audits, stabilizes, and accelerates CI/CD pipelines and test suites with causal ROI planning, disjoint parallel work-graphs, cross-job taint/DAG analysis, and <100ms diff verification.",
       "source": {
         "source": "local",
         "path": "./"

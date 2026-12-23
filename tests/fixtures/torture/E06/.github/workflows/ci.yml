@@ -1,0 +1,19 @@
+# Licensed under the Apache License, Version 2.0 (see root LICENSE).
+name: Literal Block Injection
+on:
+  issue_comment:
+    types: [created]
+permissions:
+  contents: read
+concurrency:
+  group: ic-${{ github.event.issue.number }}
+  cancel-in-progress: true
+jobs:
+  echo-comment:
+    if: contains(fromJSON('["OWNER","MEMBER"]'), github.event.comment.author_association)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - run: |
+          # safe comment line
+          echo "${{ github.event.comment.body }}"

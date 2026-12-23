@@ -1,0 +1,8 @@
+{
+  "name": "@t2/web",
+  "version": "1.0.0",
+  "type": "module",
+  "dependencies": {
+    "@t2/api": "workspace:*"
+  }
+}

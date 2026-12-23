@@ -1,0 +1,19 @@
+{
+  "id": "B03",
+  "category": "B",
+  "description": "Cross-job taint into run-gemini-cli prompt: via step env: + write perms",
+  "must_detect": true,
+  "expect": {
+    "file": ".github/workflows/ci.yml",
+    "any_rule_family": [
+      "TAINT-AI",
+      "AI-AGENT"
+    ],
+    "any_rule_ids": [
+      "GHA-TAINT-AI-PROMPT",
+      "GHA-AI-AGENT-UNSAFE"
+    ],
+    "min_findings": 1,
+    "line": 36
+  }
+}

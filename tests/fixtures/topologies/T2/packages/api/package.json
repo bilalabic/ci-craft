@@ -1,0 +1,8 @@
+{
+  "name": "@t2/api",
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "test": "node --test"
+  }
+}

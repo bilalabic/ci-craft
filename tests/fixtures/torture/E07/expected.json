@@ -1,0 +1,17 @@
+{
+  "id": "E07",
+  "category": "E",
+  "description": "Quoted mapping key \"run\": echo ${{ github.event.pull_request.title }}",
+  "must_detect": true,
+  "expect": {
+    "file": ".github/workflows/ci.yml",
+    "any_rule_family": [
+      "EXPR-INJECTION"
+    ],
+    "any_rule_ids": [
+      "GHA-EXPR-INJECTION"
+    ],
+    "min_findings": 1,
+    "line": 17
+  }
+}

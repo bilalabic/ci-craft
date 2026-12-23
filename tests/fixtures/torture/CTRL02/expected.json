@@ -1,0 +1,9 @@
+{
+  "id": "CTRL02",
+  "category": "CTRL",
+  "description": "Benign control: label-only pull_request_target without untrusted code checkout",
+  "must_detect": false,
+  "expect": {
+    "max_findings": 0
+  }
+}
